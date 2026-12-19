@@ -1,0 +1,40 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'ir.hamyar.assistant'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "ir.hamyar.assistant"
+        minSdk 23
+        // Intentionally tuned for Android 6-8 (Galaxy J5 Prime runs Android 8.0).
+        targetSdk 28
+        versionCode 11
+        versionName "1.6.1"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+// No third-party runtime dependencies: pure Android framework keeps the APK tiny
+// and fast on a 2 GB RAM / Android 8 phone.
+dependencies {
+}

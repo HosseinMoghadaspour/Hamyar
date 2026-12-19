@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">همیار</string>
+    <string name="app_tagline">دستیار صوتی هوشمند</string>
+
+    <!-- Main screen -->
+    <string name="status_idle">آماده‌ی گفتگو</string>
+    <string name="status_listening">در حال شنیدن…</string>
+    <string name="status_transcribing">در حال تبدیل صدا به متن…</string>
+    <string name="status_thinking">در حال فکر کردن…</string>
+    <string name="status_speaking">در حال صحبت…</string>
+
+    <string name="hint_idle">برای صحبت روی میکروفون بزن یا پیام بنویس</string>
+    <string name="hint_listening">گوش می‌دهم… بعد از ۲ ثانیه سکوت خودکار ارسال می‌شه (برای پایان دوباره بزن)</string>
+    <string name="hint_transcribing">در حال تبدیل صدا به متن…</string>
+    <string name="hint_thinking">در حال فکر کردن…</string>
+    <string name="hint_speaking">در حال صحبت… برای قطع، میکروفون را بزن</string>
+
+    <string name="empty_title">سلام! من همیارم</string>
+    <string name="empty_subtitle">دستیار صوتی و هوشمند گوشی تو. بپرس، بگو، یا از میکروفون استفاده کن.</string>
+    <string name="chip_time">ساعت چنده؟</string>
+    <string name="chip_open_app">واتساپ رو باز کن</string>
+    <string name="chip_joke">یک لطیفه بگو</string>
+    <string name="chip_date">امروز چندمه؟</string>
+
+    <string name="input_hint">پیام بنویس یا بزن و حرف بزن…</string>
+    <string name="cd_mic">میکروفون</string>
+    <string name="cd_send">ارسال</string>
+    <string name="cd_settings">تنظیمات</string>
+    <string name="cd_new_chat">گفتگوی جدید</string>
+    <string name="cd_back">بازگشت</string>
+    <string name="cd_avatar">نشان همیار</string>
+
+    <string name="banner_no_key">🔑 برای شروع، کلید API را در تنظیمات وارد کن</string>
+    <string name="banner_missing_perms">⚠️ دسترسی‌ها کامل نیست: %1$s — برای فعال‌سازی بزن</string>
+
+    <string name="new_chat_title">گفتگوی جدید</string>
+    <string name="new_chat_message">تاریخچه‌ی گفتگو پاک شود؟</string>
+    <string name="new_chat_yes">پاک کن</string>
+    <string name="new_chat_no">لغو</string>
+    <string name="new_chat_empty">چیزی برای پاک کردن نیست.</string>
+    <string name="new_chat_done">تاریخچه پاک شد.</string>
+
+    <string name="welcome_title">به همیار خوش اومدی 👋</string>
+    <string name="welcome_message">همیار یک دستیار صوتی فارسی برای گوشیته. برای راه‌اندازی:\n\n۱) توی تنظیمات، کلید API را وارد کن (از avalai.ir یا سرویس دلخواهت).\n۲) دسترسی‌های ضروری (میکروفون، مخاطبین، تماس و پیامک) را فعال کن.\n۳) اختیاری: «دسترسی کامل» و «حباب شناور» را روشن کن تا همیار بتونه توی برنامه‌ها هم کار کنه.\n\nبعد کافیه روی میکروفون بزنی و فارسی حرف بزنی.</string>
+    <string name="welcome_settings">باز کردن تنظیمات</string>
+    <string name="welcome_later">بعداً</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_save">ذخیره</string>
+    <string name="settings_section_api">اتصال به هوش مصنوعی</string>
+    <string name="settings_preset">سرویس‌دهنده</string>
+    <string name="preset_avalai">AvalAI (پیشنهادی)</string>
+    <string name="preset_gapgpt">GapGPT</string>
+    <string name="preset_openrouter">OpenRouter</string>
+    <string name="preset_openai">OpenAI</string>
+    <string name="preset_custom">سرور شخصی</string>
+    <string name="settings_base_url">آدرس پایه API</string>
+    <string name="settings_base_url_hint">https://api.avalai.ir/v1</string>
+    <string name="settings_api_key">کلید API</string>
+    <string name="settings_api_key_hint">کلید را اینجا بچسبان…</string>
+    <string name="settings_show_key">نمایش کلید</string>
+    <string name="settings_api_help">کلید API فقط روی همین گوشی ذخیره می‌شه. برای AvalAI از chat.avalai.ir/platform/api-keys کلید بساز. AvalAI در ایران بدون فیلترشکن کار می‌کنه.</string>
+    <string name="settings_chat_model">مدل گفتگو</string>
+    <string name="settings_stt_model">مدل تبدیل صدا به متن</string>
+    <string name="settings_test">تست اتصال</string>
+    <string name="settings_testing">در حال تست اتصال…</string>
+    <string name="settings_reasoning_label">سطح دقت و هوشمندی پاسخ‌ها</string>
+    <string name="reasoning_fast">سریع</string>
+    <string name="reasoning_balanced">متعادل</string>
+    <string name="reasoning_deep">دقیق</string>
+    <string name="settings_reasoning_help">«سریع» جواب‌ها را کم‌تأخیرتر می‌کند؛ «متعادل» پیش‌فرض مناسبی است؛ «دقیق» قبل از جواب بیشتر فکر می‌کند (کمی کندتر، مناسب سؤال‌های پیچیده). اگر سرویس‌دهنده‌ات از این تنظیم پشتیبانی نکند، همیار خودکار بدون آن ادامه می‌دهد.</string>
+
+    <string name="settings_section_voice">صدا و مکالمه</string>
+    <string name="settings_tts_enabled">پاسخ‌های صوتی (صحبت کردن همیار)</string>
+    <string name="settings_tts_model">مدل تبدیل متن به گفتار</string>
+    <string name="settings_tts_voice">نام صدا</string>
+    <string name="settings_tts_lang">کد زبان صدا</string>
+    <string name="settings_tts_help">پیش‌فرض AvalAI: مدل gemini-3.8-flash-tts با صدای Kore و زبان fa-IR. اگر سرویس صوتی در دسترس نبود، همیار از صدای فارسی خودِ گوشی استفاده می‌کنه (اگر نصب باشه).</string>
+    <string name="settings_continuous">گفتگوی پیوسته (بعد از هر جواب، دوباره گوش بده)</string>
+    <string name="settings_autostop">قطع خودکار و ارسال بعد از ۲ ثانیه سکوت</string>
+
+    <string name="settings_section_access">دسترسی‌ها و کنترل گوشی</string>
+    <string name="settings_confirm_calls">قبل از تماس تأیید بگیر</string>
+    <string name="settings_confirm_sms">قبل از ارسال پیامک تأیید بگیر</string>
+    <string name="settings_web_search">جستجوی وب (Serper از طریق AvalAI)</string>
+    <string name="settings_permissions">دسترسی‌های ضروری</string>
+    <string name="settings_grant_permissions">اعطای دسترسی‌های ضروری</string>
+    <string name="settings_open_app_settings">تنظیمات برنامه</string>
+    <string name="settings_permissions_all">همه‌ی دسترسی‌های ضروری فعال است ✅</string>
+    <string name="settings_permissions_missing">دسترسی‌های فعال‌نشده: %1$s</string>
+    <string name="settings_accessibility">دسترسی کامل (خواندن صفحه و کار با برنامه‌ها)</string>
+    <string name="settings_accessibility_on">سرویس دسترسی کامل فعال است ✅</string>
+    <string name="settings_accessibility_off">سرویس دسترسی کامل غیرفعال است. برای اینکه همیار بتونه توی برنامه‌ها بگرده، پیام بفرسته یا روی دکمه‌ها بزنه، از «دسترسی‌ها» ← «همیار — دسترسی کامل» روشنش کن.</string>
+    <string name="settings_open_accessibility">فعال‌سازی دسترسی کامل</string>
+    <string name="settings_default_assistant">دستیار پیش‌فرض گوشی</string>
+    <string name="settings_default_assistant_help">با نگه داشتن دکمه‌ی خانه (یا انتخاب دستیار صوتی) همیار باز می‌شه.</string>
+    <string name="settings_open_default_assistant">انتخاب به‌عنوان دستیار پیش‌فرض</string>
+    <string name="settings_bubble">حباب شناور همیار روی برنامه‌ها</string>
+    <string name="settings_bubble_help">یک دکمه‌ی کوچک روی صفحه می‌مونه که با ضربه، همیار رو باز می‌کنه. نیاز به اجازه‌ی «نمایش روی برنامه‌های دیگر» داره.</string>
+    <string name="settings_overlay_grant">اجازه‌ی نمایش روی برنامه‌ها</string>
+    <string name="settings_access_help">این دسترسی‌ها فقط برای اجرای دستورهای خودت استفاده می‌شن. تماس و پیامک به‌صورت پیش‌فرض قبل از انجام تأیید می‌گیرن.</string>
+
+    <string name="settings_section_about">درباره همیار</string>
+    <string name="settings_about">همیار نسخه ۱.۶.۱ — دستیار صوتی فارسی برای اندروید ۶ تا ۸ (بهینه برای Galaxy J5 Prime).\n\nبیدارباش آفلاین با کلمه‌ی دلخواه و تشخیص گوینده، حاشیه‌ی نورانی و دیالوگ روی صفحه‌ی قفل؛ حافظه‌ی بلندمدت هوشمند و جستجو در تاریخچه؛ خواندن اعلان‌ها و پاسخ سریع؛ تقویم (خواندن و ثبت رویداد)؛ بریفینگ صبحگاهی زمان‌بندی‌شده؛ اشتراک‌گذاری متن و عکس از بقیه‌ی برنامه‌ها برای تحلیل و ترجمه (بینایی)؛ تشخیص گفتار با لهجه و کلمات راهنما؛ جستجوی دو زبانه‌ی مخاطبین؛ تماس و پیامک مستقیم؛ جستجوی وب دو زبانه؛ پخش موسیقی؛ کارهای چندمرحله‌ای تا رسیدن به نتیجه؛ سطح‌های هوشمندی سریع/متعادل/دقیق.\n\nمکالمه‌ها، حافظه، مدل صدای شما، یادداشت‌ها و کلید API فقط روی همین گوشی نگه داشته می‌شن؛ اما متن گفتگو، صدا و محتوای اشتراک‌گذاری‌شده برای پردازش به سرویس‌دهنده‌ای که انتخاب کردی فرستاده می‌شن. هزینه‌ی مصرف API هم به حساب همون سرویس‌دهنده‌ست.</string>
+
+    <string name="toast_saved">تنظیمات ذخیره شد</string>
+    <string name="toast_need_base_url">آدرس پایه API را وارد کن</string>
+    <string name="toast_need_api_key">کلید API را وارد کن</string>
+    <string name="toast_overlay_needed">برای حباب شناور، اجازه‌ی نمایش روی برنامه‌ها را بده</string>
+    <string name="toast_wait">لطفاً صبر کن…</string>
+    <string name="toast_permissions_granted">دسترسی‌ها فعال شد ✅</string>
+    <string name="toast_permissions_denied">بعضی دسترسی‌ها فعال نشد. از تنظیمات برنامه می‌تونی فعالشون کنی.</string>
+    <string name="toast_no_mic_permission">برای ضبط صدا، اجازه‌ی میکروفون لازم است.</string>
+
+    <string name="bubble_channel_name">دستیار همیار</string>
+    <string name="bubble_channel_desc">نشانگر فعال بودن حباب شناور همیار</string>
+    <string name="bubble_notification_title">همیار فعال است</string>
+    <string name="bubble_notification_text">برای گفتگو ضربه بزن</string>
+
+    <string name="accessibility_label">همیار — دسترسی کامل</string>
+    <string name="accessibility_description">به همیار اجازه می‌دهد صفحه‌ی برنامه‌ها را بخواند، روی دکمه‌ها بزند و متن تایپ کند تا بتوانی با زبان فارسی از او بخواهی در برنامه‌ها کارها را انجام دهد. این سرویس فقط وقتی خودت درخواست کنی توسط دستیار استفاده می‌شود.</string>
+
+    <string name="perm_mic">میکروفون</string>
+    <string name="perm_contacts">مخاطبین</string>
+    <string name="perm_call">تماس</string>
+    <string name="perm_sms">پیامک</string>
+    <string name="perm_camera">دوربین (چراغ‌قوه)</string>
+
+    <!-- Offline wake word («همیار») -->
+    <string name="wake_section_title">کلمه‌ی بیدارباش</string>
+    <string name="wake_enable">گوش دادن برای کلمه‌ی بیدارباش (حتی وقتی صفحه قفل است)</string>
+    <string name="wake_help">با روشن بودن این گزینه، همیار کاملاً آفلاین (بدون اینترنت) میکروفون را زیر نظر می‌گیرد و فقط وقتی کلمه‌ی بیدارباش را با صدای تأییدشده بشنود، بیدار می‌شود، صفحه را روشن می‌کند، حاشیه‌ی نورانی و لوگو را نشان می‌دهد و گوش می‌دهد. چون میکروفون در پس‌زمینه فعال است، باتری بیشتری مصرف می‌شود؛ برای بهترین نتیجه همیار را از بهینه‌سازی باتری مستثنی کن.\n\nتوجه: تشخیص گوینده یک روش سبک و کاملاً روی گوشی است و امنیت بیومتریک (مثل اثر انگشت) را جایگزین نمی‌کند؛ سوییچ‌های تأیید تماس و پیامک در تنظیمات هست و می‌توانی روشنشان کنی.</string>
+    <string name="wake_model_status_none">برای کلمه‌ی «%1$s» هنوز صدای شما ثبت نشده است. برای فعال‌سازی، ۴ نمونه از صدای خودت بگو «%1$s».</string>
+    <string name="wake_model_status_ready">✅ صدای شما برای کلمه‌ی «%1$s» ثبت شده است (%2$s نمونه) — بیدارباش آماده است.</string>
+    <string name="wake_open_voice_setup">ضبط صدای من و تست بیدارباش</string>
+    <string name="wake_owner_only">فقط با صدای خودم فعال شود (تشخیص گوینده)</string>
+    <string name="wake_sensitivity_label">حساسیت تشخیص کلمه‌ی بیدارباش</string>
+    <string name="wake_sensitivity_value">حساسیت: %1$s از ۱۰ (کم = سخت‌گیرتر، زیاد = راحت‌تر)</string>
+    <string name="wake_speaker_threshold_label">حداقل شباهت صدا به صدای من</string>
+    <string name="wake_speaker_threshold_value">حداقل شباهت صدا: %1$s٪</string>
+    <string name="wake_cue">پخش بیپ و لرزش وقتی همیار صدا زده می‌شود</string>
+    <string name="wake_autostart">اجرای خودکار بیدارباش بعد از روشن شدن گوشی</string>
+    <string name="wake_battery_status_ok">✅ همیار از بهینه‌سازی باتری مستثنی است.</string>
+    <string name="wake_battery_status_need">برای اینکه بیدارباش روی صفحه‌ی قفل پایدار بماند، همیار را از بهینه‌سازی باتری مستثنی کن.</string>
+    <string name="wake_battery_opt_btn">مستثنی کردن از بهینه‌سازی باتری (توصیه‌شده)</string>
+    <string name="wake_need_model_toast">اول باید ۴ نمونه از صدای کلمه‌ی بیدارباش ضبط شود.</string>
+    <string name="wake_need_enroll_first">برای فعال‌سازی بیدارباش، اول صدای خودت را ثبت کن.</string>
+
+    <string name="wake_channel_name">بیدارباش همیار</string>
+    <string name="wake_channel_desc">نشانگر فعال بودن گوش دادن به کلمه‌ی بیدارباش</string>
+    <string name="wake_notification_title">همیار در حال گوش دادن است</string>
+    <string name="wake_notification_text">برای بیدار شدن بگو «%1$s»</string>
+    <string name="wake_notification_stop">خاموش کردن</string>
+
+    <string name="tile_label">همیار</string>
+    <string name="tile_subtitle_on">بیدارباش روشن</string>
+    <string name="tile_subtitle_off">بیدارباش خاموش</string>
+
+    <!-- Voice setup screen -->
+    <string name="voice_setup_title">آموزش صدای بیدارباش</string>
+    <string name="voice_setup_how_title">چطور کار می‌کند؟</string>
+    <string name="voice_setup_help">همیار کلمه‌ی بیدارباش را کاملاً روی خود گوشی و بدون اینترنت تشخیص می‌دهد. برای اینکه فقط با صدای تو بیدار شود:\n\n۱) در محیط نسبتاً ساکت و نزدیک گوشی باش.\n۲) ۴ بار کلمه‌ی بیدارباش را واضح و طبیعی بگو (هر بار دکمه‌ی میکروفون را بزن؛ بعد از سکوت خودکار تمام می‌شود).\n۳) بعد از ثبت ۴ نمونه، با دکمه‌ی تست، تشخیص کلمه و شباهت صدا را امتحان کن.</string>
+    <string name="voice_sample_progress">نمونه‌ی %1$s از %2$s</string>
+    <string name="voice_building_model">در حال ساخت مدل صدای تو…</string>
+    <string name="voice_record_hint">دکمه رو بزن و کلمه‌ی بیدارباش رو بگو</string>
+    <string name="voice_recording_hint">در حال ضبط… کلمه‌ی بیدارباش رو واضح بگو (برای پایان دوباره بزن)</string>
+    <string name="voice_ready_msg">✅ صدای شما ثبت شده است. حالا می‌تونی بیدارباش رو تست کنی یا از تنظیمات یا کاشی نوار تنظیمات سریع خاموش/روشنش کنی.</string>
+    <string name="voice_ready_just_trained">🎉 آموزش کامل شد! حالا بگو «همیار» تا بیدار شود؛ می‌تونی همین‌جا هم تستش کنی.</string>
+    <string name="voice_test_start">شروع تست بیدارباش</string>
+    <string name="voice_test_stop">توقف تست</string>
+    <string name="voice_reset">ضبط دوباره‌ی صدا (۴ نمونه‌ی جدید)</string>
+    <string name="voice_test_title">تست زنده</string>
+    <string name="voice_test_status_idle">دکمه‌ی تست را بزن و بگو «همیار»</string>
+    <string name="voice_test_status_listening">🎤 در حال گوش دادن… بگو «%1$s»</string>
+    <string name="voice_test_help">اگر با صدای خودت همیار فعال نمی‌شود، اول «حساسیت تشخیص کلمه» را کمی بیشتر کن؛ اگر با صدای دیگران فعال می‌شود، «حداقل شباهت صدا» را بیشتر یا حساسیت را کمتر کن. در تست، هیچ اقدامی انجام نمی‌شود و فقط نتیجه نمایش داده می‌شود.</string>
+    <string name="voice_need_mic">برای ضبط صدا اجازه‌ی میکروفون لازم است.</string>
+    <string name="voice_sample_read_error">⚠️ خواندن فایل صوتی ممکن نشد. دوباره تلاش کن.</string>
+    <string name="voice_sample_too_short">⚠️ خیلی کوتاه بود! کامل و واضح بگو «%1$s» و کمی صبر کن تا خودکار تمام شود.</string>
+    <string name="voice_sample_too_long">⚠️ خیلی طولانی شد! فقط کلمه‌ی «%1$s» رو بگو و ساکت شو.</string>
+    <string name="voice_sample_saved">✅ نمونه‌ی %1$s ثبت شد (%2$s ثانیه)</string>
+    <string name="voice_train_error">⚠️ ساخت یا ذخیره‌ی مدل ممکن نشد: %1$s</string>
+    <string name="voice_trained_toast">آموزش کامل شد ✅ حالا بگو «%1$s»</string>
+    <string name="voice_need_training_first">اول باید صدای خودت را ثبت کنی.</string>
+    <string name="voice_test_mic_error">میکروفون در دسترس نیست. شاید برنامه‌ی دیگری از آن استفاده می‌کند.</string>
+    <string name="voice_test_accepted">✅ شناسایی شد؛ همیار بیدار می‌شود</string>
+    <string name="voice_test_speaker_failed">⚠️ کلمه درست بود، ولی صدا شبیه صدای ثبت‌شده نبود</string>
+    <string name="voice_test_word_failed">❌ کلمه‌ی «%1$s» تشخیص داده نشد</string>
+    <string name="voice_test_scores">شباهت کلمه: %1$s٪  |  شباهت صدا: %2$s٪</string>
+    <string name="voice_test_settings_summary">تنظیم فعلی: حساسیت %1$s از ۱۰، حداقل شباهت صدا %2$s٪</string>
+    <string name="voice_test_speaker_tip">راهنما: «حداقل شباهت صدا» را در تنظیمات کمتر کن یا صدا را دوباره ضبط کن.</string>
+    <string name="voice_test_sensitivity_tip">راهنما: «حساسیت تشخیص کلمه» را در تنظیمات کمی بیشتر کن.</string>
+    <string name="voice_test_counters">تلاش‌ها: %1$s  |  تشخیص موفق: %2$s</string>
+
+    <!-- Wake dialog (listening border + logo + on-screen dialog) -->
+    <string name="cd_close">بستن</string>
+    <string name="wake_dialog_greeting">سلام! بفرمایید، گوش می‌دهم…</string>
+    <string name="wake_dialog_thinking_placeholder">…</string>
+    <string name="wake_dialog_user_prefix">شما: %1$s</string>
+    <string name="wake_dialog_mic_label">میکروفون (پرسش جدید)</string>
+    <string name="wake_dialog_hint_idle">برای پرسش جدید میکروفون را بزن یا دوباره بگو «%1$s»</string>
+    <string name="wake_dialog_hint_listening">در حال گوش دادن… بعد از ۲ ثانیه سکوت ارسال می‌شه (برای پایان دوباره بزن)</string>
+    <string name="wake_dialog_hint_transcribing">در حال تبدیل صدا به متن…</string>
+    <string name="wake_dialog_hint_thinking">یک لحظه… دارم بررسی می‌کنم</string>
+    <string name="wake_dialog_hint_speaking">در حال پاسخ دادن… برای قطع، میکروفون را بزن</string>
+    <string name="wake_dialog_no_key">برای استفاده از همیار اول از تنظیمات برنامه کلید API را وارد کن.</string>
+    <string name="wake_dialog_no_mic">اجازه‌ی میکروفون داده نشده است. از تنظیمات برنامه اجازه بده.</string>
+    <string name="wake_dialog_hello">سلام! چیزی بپرس یا بگو چه کاری برات انجام بدم.</string>
+    <string name="morning_label">☀️ بریفینگ صبحگاهی</string>
+    <string name="morning_section_title">بریفینگ صبحگاهی</string>
+    <string name="morning_enable">هر روز در ساعت مشخص، خلاصه‌ی صبح را برایم بخوان</string>
+    <string name="morning_time_label">ساعت بریفینگ صبحگاهی</string>
+    <string name="morning_time_value">ساعت: %1$s</string>
+    <string name="morning_city_label">شهر برای آب‌وهوا</string>
+    <string name="morning_city_hint">مثلاً: تهران</string>
+    <string name="morning_help">در ساعت مشخص‌شده، همیار روی صفحه‌ی قفل ظاهر می‌شود و یک خلاصه‌ی کوتاه از تاریخ، برنامه‌های تقویم امروز، اعلان‌های مهم (اگر دسترسی اعلان فعال باشد)، باتری و هوای شهر تو را با صدا می‌خواند. برای کار کردن، گوشی باید روشن باشد و همیار از بهینه‌سازی باتری مستثنی باشد.</string>
+    <string name="time_picker_title">انتخاب ساعت بریفینگ</string>
+    <string name="settings_memory_label">حافظه‌ی بلندمدت همیار</string>
+    <string name="settings_memory_value">%1$s مورد در حافظه ذخیره شده است. برای دیدن یا پاک کردن آن بگو «حافظه‌ات رو نشون بده» یا «حافظه‌ات رو پاک کن».</string>
+    <string name="settings_memory_empty">هنوز چیزی در حافظه‌ی بلندمدت ذخیره نشده است. همیار اطلاعات مهمی که درباره‌ی خودت می‌گویی (اسم، خانواده، علاقه‌ها) را خودکار به خاطر می‌سپارد.</string>
+    <string name="settings_memory_help">برای دیدن یا پاک کردن حافظه بگو «حافظه‌ات رو نشون بده» یا «حافظه‌ات رو پاک کن».</string>
+    <string name="settings_notifications_label">خواندن و پاسخ سریع به اعلان‌ها</string>
+    <string name="settings_notifications_on">✅ دسترسی خواندن اعلان‌ها فعال است. می‌تونی بگی «اعلان‌های جدیدم رو بخون» یا «به آخرین پیام علی جواب بده».</string>
+    <string name="settings_notifications_off">برای اینکه همیار بتونه اعلان‌ها رو بخونه، خلاصه کنه یا سریع جواب بده، دسترسی «خواندن اعلان‌ها» رو روشن کن. همیار فقط وقتی خودت بخوای اعلان‌ها رو می‌خونه.</string>
+    <string name="settings_open_notification_access">فعال‌سازی دسترسی اعلان‌ها</string>
+    <string name="perm_calendar_read">خواندن تقویم</string>
+    <string name="perm_calendar_write">نوشتن در تقویم</string>
+    <string name="share_label">اشتراک با همیار</string>
+    <string name="share_title">تحلیل با همیار</string>
+    <string name="share_content_title">محتوای ارسالی</string>
+    <string name="share_prompt_image">این عکس رو کامل توضیح بده؛ اگر متن مهمی داره بخون و خلاصه کن.</string>
+    <string name="share_prompt_text">این متن رو خلاصه کن و نکات مهمش رو بگو.</string>
+    <string name="share_prompt_label">چه کاری برات انجام بدم؟</string>
+    <string name="share_send">بفرست به همیار</string>
+    <string name="share_sending">در حال ارسال به همیار…</string>
+    <string name="share_thinking">در حال تحلیل…</string>
+    <string name="share_done">پاسخ آماده شد ✅</string>
+    <string name="share_nothing">محتوایی برای اشتراک پیدا نشد.</string>
+    <string name="share_no_key">برای تحلیل محتوا اول از تنظیمات برنامه کلید API را وارد کن.</string>
+    <string name="share_image_error">خواندن تصویر ممکن نشد.</string>
+    <string name="share_image_loading">در حال آماده‌سازی تصویر…</string>
+    <string name="share_model_error">ارسال محتوا ممکن نشد:</string>
+    <string name="share_disclaimer">متن یا عکس ارسالی همراه با درخواستت برای پردازش به سرویس هوش مصنوعی انتخاب‌شده فرستاده می‌شه.</string>
+    <string name="settings_notifications_title">اعلان‌ها و پاسخ سریع</string>
+    <string name="wake_word_label">کلمه‌ای که برای صدا زدن همیار می‌گی</string>
+    <string name="wake_word_hint">مثلاً: همیار، جونی، رفیق…</string>
+    <string name="wake_word_help">هر کلمه یا عبارت کوتاهی (تا ۳۰ حرف) که دوست داری بگی تا همیار بیدار شه. بعد از عوض کردنش، صدای خودت رو برای کلمه‌ی جدید دوباره ضبط کن.</string>
+    <string name="wake_model_status_needs_retrain">کلمه‌ی بیدارباش از «%1$s» به «%2$s» عوض شده است؛ برای فعال‌سازی باید صدای خودت را برای کلمه‌ی جدید دوباره ضبط کنی.</string>
+    <string name="wake_retrain_toast">کلمه‌ی بیدارباش عوض شد؛ لطفاً صدای خودت رو برای «%1$s» دوباره ضبط کن.</string>
+    <string name="voice_setup_title_fmt">آموزش صدای «%1$s»</string>
+    <string name="voice_setup_help_fmt">همیار کلمه‌ی «%1$s» را کاملاً روی خود گوشی و بدون اینترنت تشخیص می‌دهد. برای اینکه فقط با صدای تو بیدار شود:\n\n۱) در محیط نسبتاً ساکت و نزدیک گوشی باش.\n۲) ۴ بار کلمه‌ی «%1$s» را واضح و طبیعی بگو (هر بار دکمه‌ی میکروفون را بزن؛ بعد از سکوت خودکار تمام می‌شود).\n۳) بعد از ثبت ۴ نمونه، با دکمه‌ی تست، تشخیص کلمه و شباهت صدا را امتحان کن.</string>
+    <string name="voice_record_hint_fmt">دکمه رو بزن و بگو «%1$s»</string>
+    <string name="voice_recording_hint_fmt">در حال ضبط… واضح بگو «%1$s» (برای پایان دوباره بزن)</string>
+    <string name="voice_ready_just_trained_fmt">🎉 آموزش کامل شد! حالا بگو «%1$s» تا بیدار شود؛ می‌تونی همین‌جا هم تستش کنی.</string>
+    <string name="settings_stt_hints_label">کلمات راهنما برای تشخیص بهتر گفتار (اختیاری)</string>
+    <string name="settings_stt_hints_hint">مثلاً: ممد، علی، واتساپ، یوتیوب</string>
+    <string name="settings_stt_hints_help">اسم خودت، مخاطبین یا کلمه‌هایی که با لهجه یا تلفظ خاص می‌گی رو با ویرگول بنویس؛ مدل تشخیص گفتار از این کلمات برای فهم بهتر لهجه و اسم‌ها استفاده می‌کنه. اگر لهجه‌ات باعث می‌شه بعضی کلمه‌ها بد تشخیص داده بشن، اینجا بنویسشون.</string>
+</resources>

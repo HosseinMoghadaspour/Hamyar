@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="hamyar_bg">#0B1020</color>
+    <color name="hamyar_bg2">#101833</color>
+    <color name="hamyar_surface">#141C2E</color>
+    <color name="hamyar_surface2">#1A2439</color>
+    <color name="hamyar_surface3">#23304D</color>
+    <color name="hamyar_stroke">#2A3757</color>
+    <color name="hamyar_stroke_soft">#1E2A45</color>
+    <color name="hamyar_text">#F4F6FF</color>
+    <color name="hamyar_muted">#94A3C4</color>
+    <color name="hamyar_faint">#6B7A9B</color>
+    <color name="hamyar_accent">#7C6CFF</color>
+    <color name="hamyar_accent_light">#9B8CFF</color>
+    <color name="hamyar_blue">#5B8CFF</color>
+    <color name="hamyar_cyan">#22D3EE</color>
+    <color name="hamyar_red">#EF4444</color>
+    <color name="hamyar_green">#34D399</color>
+    <color name="hamyar_amber">#FBBF24</color>
+    <color name="hamyar_user_start">#6D5EF8</color>
+    <color name="hamyar_user_end">#8B5CF6</color>
+    <color name="hamyar_white">#FFFFFF</color>
+    <color name="hamyar_transparent">#00000000</color>
+</resources>
