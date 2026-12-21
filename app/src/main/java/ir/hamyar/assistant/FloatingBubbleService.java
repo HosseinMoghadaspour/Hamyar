@@ -182,8 +182,13 @@ public class FloatingBubbleService extends Service {
                     }
                     case MotionEvent.ACTION_UP:
                         v.setAlpha(1f);
-                        if (!moved && System.currentTimeMillis() - downTime < 600) {
-                            openAssistant();
+                        if (!moved) {
+                            long held = System.currentTimeMillis() - downTime;
+                            if (held >= 600) {
+                                openSettings();
+                            } else {
+                                openAssistant();
+                            }
                         }
                         return true;
                     case MotionEvent.ACTION_CANCEL:
@@ -208,6 +213,15 @@ public class FloatingBubbleService extends Service {
             Intent open = new Intent(this, MainActivity.class);
             open.setAction(Intent.ACTION_ASSIST);
             open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            startActivity(open);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void openSettings() {
+        try {
+            Intent open = new Intent(this, SettingsActivity.class);
+            open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(open);
         } catch (Exception ignored) {
         }

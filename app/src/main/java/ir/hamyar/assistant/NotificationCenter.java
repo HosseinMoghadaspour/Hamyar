@@ -121,6 +121,7 @@ public final class NotificationCenter {
                     ITEMS.remove(ITEMS.size() - 1);
                 }
             }
+            ProactiveCenter.onNotification(app, item);
         } catch (Exception ignored) {
         }
     }

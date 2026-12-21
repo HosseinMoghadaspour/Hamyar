@@ -2,6 +2,7 @@ package ir.hamyar.assistant;
 
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -54,11 +55,17 @@ public class ShareActivity extends Activity {
     private String lastPromptUsed = "";
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Ui.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.setupWindow(this);
         setContentView(R.layout.activity_share);
         FontHelper.apply(findViewById(R.id.shareRoot));
+        Ui.applyTheme(findViewById(R.id.shareRoot));
 
         prefs = AppPrefs.get(this);
         store = new ChatStore(this);
@@ -428,6 +435,12 @@ public class ShareActivity extends Activity {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppLockHelper.ensureUnlocked(this);
     }
 
     @Override

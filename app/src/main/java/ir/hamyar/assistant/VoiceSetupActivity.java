@@ -29,12 +29,17 @@ import java.util.Locale;
 public class VoiceSetupActivity extends Activity {
 
     private static final int REQUIRED_SAMPLES = 4;
+    public static final String EXTRA_PROFILE_NAME = "profile_name";
+    public static final String EXTRA_PROFILE_ROLE = "profile_role";
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final List<float[][]> samples = new ArrayList<>();
 
     private AppPrefs prefs;
     private String wakeWord = AppPrefs.DEFAULT_WAKE_WORD;
+    private String profileName = "";
+    private String profileRole = "";
+    private boolean profileMode = false;
     private TextView voiceTitle;
     private TextView voiceHelp;
     private ImageButton recordBtn;
@@ -66,17 +71,33 @@ public class VoiceSetupActivity extends Activity {
     private int testAccepted = 0;
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Ui.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Ui.setupWindow(this);
         setContentView(R.layout.activity_voice_setup);
         FontHelper.apply(findViewById(R.id.rootView));
+        Ui.applyTheme(findViewById(R.id.rootView));
 
         prefs = AppPrefs.get(this);
         wakeWord = prefs.getWakeWord();
+        if (getIntent() != null) {
+            String pn = getIntent().getStringExtra(EXTRA_PROFILE_NAME);
+            String pr = getIntent().getStringExtra(EXTRA_PROFILE_ROLE);
+            if (pn != null && !pn.trim().isEmpty()) {
+                profileName = pn.trim();
+                profileRole = pr == null ? "family" : pr;
+                profileMode = true;
+            }
+        }
         voiceTitle = (TextView) findViewById(R.id.voiceTitle);
         voiceHelp = (TextView) findViewById(R.id.voiceHelp);
-        voiceTitle.setText(getString(R.string.voice_setup_title_fmt, wakeWord));
+        voiceTitle.setText(getString(R.string.voice_setup_title_fmt, wakeWord)
+                + (profileMode ? " — " + profileName : ""));
         voiceHelp.setText(getString(R.string.voice_setup_help_fmt, wakeWord));
         recordBtn = (ImageButton) findViewById(R.id.recordBtn);
         enrollPanel = findViewById(R.id.enrollPanel);
@@ -124,7 +145,7 @@ public class VoiceSetupActivity extends Activity {
         });
 
         boolean wordMatches = wakeWord.equals(prefs.getWakeModelWord());
-        boolean hasModel = wordMatches && WakeModelStore.exists(this) && WakeModelStore.load(this) != null;
+        boolean hasModel = !profileMode && wordMatches && WakeModelStore.exists(this) && WakeModelStore.load(this) != null;
         enrolling = !hasModel;
         updateUi();
 
@@ -136,6 +157,7 @@ public class VoiceSetupActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        AppLockHelper.ensureUnlocked(this);
         WakeWordService.setUiActive(true);
         updateUi();
     }
@@ -362,6 +384,21 @@ public class VoiceSetupActivity extends Activity {
         try {
             statusBig.setText(R.string.voice_building_model);
             WakeModel model = WakeModel.train(samples);
+            if (profileMode) {
+                VoiceProfileStore.addProfile(this, profileName, profileRole, model, wakeWord);
+                prefs.bumpWakeModelVersion();
+                samples.clear();
+                enrolling = false;
+                justTrained = true;
+                hideEnrollMsg();
+                if (!WakeWordService.isRunning() && WakeModelStore.exists(this)) {
+                    prefs.setWakeEnabled(true);
+                    WakeWordService.start(this);
+                }
+                toast(getString(R.string.voice_profile_trained_toast, profileName, wakeWord));
+                updateUi();
+                return;
+            }
             WakeModelStore.save(this, model);
             prefs.setWakeModelWord(wakeWord);
             prefs.bumpWakeModelVersion();

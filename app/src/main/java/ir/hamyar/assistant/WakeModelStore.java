@@ -18,11 +18,19 @@ public final class WakeModelStore {
     }
 
     public static File file(Context context) {
-        return new File(context.getApplicationContext().getFilesDir(), FILE_NAME);
+        return fileFor(context, FILE_NAME);
+    }
+
+    public static File fileFor(Context context, String fileName) {
+        return new File(context.getApplicationContext().getFilesDir(), fileName);
     }
 
     public static boolean exists(Context context) {
-        File f = file(context);
+        return existsNamed(context, FILE_NAME);
+    }
+
+    public static boolean existsNamed(Context context, String fileName) {
+        File f = fileFor(context, fileName);
         return f.exists() && f.length() > 20;
     }
 
@@ -37,6 +45,10 @@ public final class WakeModelStore {
     }
 
     public static void save(Context context, WakeModel model) throws Exception {
+        saveNamed(context, FILE_NAME, model);
+    }
+
+    public static void saveNamed(Context context, String fileName, WakeModel model) throws Exception {
         JSONObject root = new JSONObject();
         root.put("version", 1);
         root.put("sampleCount", model.sampleCount);
@@ -67,8 +79,8 @@ public final class WakeModelStore {
         }
         root.put("voiceMean", voice);
 
-        File target = file(context);
-        File tmp = new File(target.getParentFile(), FILE_NAME + ".tmp");
+        File target = fileFor(context, fileName);
+        File tmp = new File(target.getParentFile(), fileName + ".tmp");
         FileOutputStream fos = new FileOutputStream(tmp);
         try {
             fos.write(root.toString().getBytes(StandardCharsets.UTF_8));
@@ -86,11 +98,15 @@ public final class WakeModelStore {
     }
 
     public static WakeModel load(Context context) {
-        if (!exists(context)) {
+        return loadNamed(context, FILE_NAME);
+    }
+
+    public static WakeModel loadNamed(Context context, String fileName) {
+        if (!existsNamed(context, fileName)) {
             return null;
         }
         try {
-            File modelFile = file(context);
+            File modelFile = fileFor(context, fileName);
             byte[] buf = new byte[(int) modelFile.length()];
             java.io.FileInputStream fis = new java.io.FileInputStream(modelFile);
             try {

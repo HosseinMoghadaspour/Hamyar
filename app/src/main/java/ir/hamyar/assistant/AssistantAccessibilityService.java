@@ -38,8 +38,20 @@ public class AssistantAccessibilityService extends AccessibilityService {
     private static volatile AssistantAccessibilityService instance;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    // Real macro recording state (main thread only)
+    private static volatile boolean recording = false;
+    private static volatile String recordingName = "";
+    private static volatile String foregroundPackage = "";
+    private static final List<JSONObject> recordedSteps = new ArrayList<>();
+    private static String lastTypeKey = "";
+    private static long lastTypeAt = 0L;
+
     public static boolean isConnected() {
         return instance != null;
+    }
+
+    public static String getForegroundPackage() {
+        return foregroundPackage;
     }
 
     @Override
@@ -66,7 +78,101 @@ public class AssistantAccessibilityService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
-        // On-demand access only; no background processing needed.
+        if (event == null) {
+            return;
+        }
+        try {
+            if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+                CharSequence p = event.getPackageName();
+                if (p != null) {
+                    String pkg = p.toString();
+                    if (!pkg.equals(getPackageName())) {
+                        foregroundPackage = pkg;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (!recording) {
+            return;
+        }
+        try {
+            int type = event.getEventType();
+            CharSequence pkgCs = event.getPackageName();
+            String pkg = pkgCs == null ? "" : pkgCs.toString();
+            if (pkg.equals(getPackageName())) {
+                return;
+            }
+            if (type == AccessibilityEvent.TYPE_VIEW_CLICKED
+                    || type == AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) {
+                AccessibilityNodeInfo src = event.getSource();
+                if (src == null) {
+                    return;
+                }
+                String text = nodeText(src, true).trim();
+                String viewId = src.getViewIdResourceName();
+                Rect r = new Rect();
+                src.getBoundsInScreen(r);
+                JSONObject step = new JSONObject();
+                step.put("action", type == AccessibilityEvent.TYPE_VIEW_CLICKED ? "click" : "long_click");
+                step.put("text", TextUtil.truncate(text, 120));
+                step.put("view_id", viewId == null ? "" : viewId);
+                step.put("x", r.centerX());
+                step.put("y", r.centerY());
+                addRecordedStep(step);
+                lastTypeKey = "";
+            } else if (type == AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED) {
+                AccessibilityNodeInfo src = event.getSource();
+                if (src == null || !src.isEditable()) {
+                    return;
+                }
+                List<CharSequence> texts = event.getText();
+                StringBuilder sb = new StringBuilder();
+                if (texts != null) {
+                    for (CharSequence cs : texts) {
+                        if (cs != null) {
+                            sb.append(cs);
+                        }
+                    }
+                }
+                String text = sb.toString();
+                if (text.isEmpty()) {
+                    return;
+                }
+                String viewId = src.getViewIdResourceName();
+                String key = pkg + "|" + (viewId == null ? "" : viewId);
+                long now = System.currentTimeMillis();
+                if (!recordedSteps.isEmpty() && key.equals(lastTypeKey) && now - lastTypeAt < 3500L) {
+                    JSONObject last = recordedSteps.get(recordedSteps.size() - 1);
+                    if ("type".equals(last.optString("action"))) {
+                        last.put("text", TextUtil.truncate(text, 500));
+                        lastTypeAt = now;
+                        return;
+                    }
+                }
+                Rect r = new Rect();
+                src.getBoundsInScreen(r);
+                JSONObject step = new JSONObject();
+                step.put("action", "type");
+                step.put("text", TextUtil.truncate(text, 500));
+                step.put("view_id", viewId == null ? "" : viewId);
+                step.put("x", r.centerX());
+                step.put("y", r.centerY());
+                addRecordedStep(step);
+                lastTypeKey = key;
+                lastTypeAt = now;
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void addRecordedStep(JSONObject step) {
+        synchronized (recordedSteps) {
+            if (recordedSteps.size() >= 80) {
+                return;
+            }
+            recordedSteps.add(step);
+        }
     }
 
     @Override
@@ -118,6 +224,62 @@ public class AssistantAccessibilityService extends AccessibilityService {
             @Override
             public JSONObject call() {
                 return instance.doPressKey(key);
+            }
+        });
+    }
+
+    /** Android 9+ only: lock and turn off the screen through the accessibility global action. */
+    public static JSONObject lockScreen() {
+        return runOnMain(new Callable<JSONObject>() {
+            @Override
+            public JSONObject call() {
+                return instance.doLockScreen();
+            }
+        });
+    }
+
+    public static JSONObject tap(final float x, final float y) {
+        return runOnMain(new Callable<JSONObject>() {
+            @Override
+            public JSONObject call() {
+                return instance.doGesture(x, y, x, y, 60L, "لمس");
+            }
+        });
+    }
+
+    public static JSONObject longPress(final float x, final float y) {
+        return runOnMain(new Callable<JSONObject>() {
+            @Override
+            public JSONObject call() {
+                return instance.doGesture(x, y, x, y, 700L, "نگه داشتن");
+            }
+        });
+    }
+
+    public static JSONObject swipe(final float x1, final float y1, final float x2, final float y2,
+                                   final int durationMs) {
+        return runOnMain(new Callable<JSONObject>() {
+            @Override
+            public JSONObject call() {
+                return instance.doGesture(x1, y1, x2, y2, Math.max(80, durationMs), "کشیدن");
+            }
+        });
+    }
+
+    public static JSONObject startRecording(final String name) {
+        return runOnMain(new Callable<JSONObject>() {
+            @Override
+            public JSONObject call() {
+                return instance.doStartRecording(name);
+            }
+        });
+    }
+
+    public static JSONObject stopRecording() {
+        return runOnMain(new Callable<JSONObject>() {
+            @Override
+            public JSONObject call() {
+                return instance.doStopRecording();
             }
         });
     }
@@ -405,6 +567,90 @@ public class AssistantAccessibilityService extends AccessibilityService {
         } catch (Throwable t) {
             return error("accessibility_error", "خطا در زدن کلید: " + t.getClass().getSimpleName());
         }
+    }
+
+    private JSONObject doLockScreen() {
+        if (Build.VERSION.SDK_INT < 28) {
+            return error("lock_unsupported",
+                    "خاموش کردن صفحه از طریق دسترسی کامل در اندروید ۸ ممکن نیست؛ دسترسی «مدیر دستگاه» لازم است.");
+        }
+        try {
+            boolean ok = performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+            if (!ok) {
+                return error("lock_failed", "قفل کردن صفحه ممکن نشد.");
+            }
+            JSONObject out = new JSONObject();
+            out.put("success", true);
+            out.put("message", "صفحه خاموش و قفل شد.");
+            return out;
+        } catch (Throwable t) {
+            return error("accessibility_error", "قفل کردن صفحه ممکن نشد: " + t.getClass().getSimpleName());
+        }
+    }
+
+    private JSONObject doGesture(float x1, float y1, float x2, float y2, long durationMs, String label) {
+        if (Build.VERSION.SDK_INT < 24) {
+            return error("gesture_unsupported", "لمس و کشیدن صفحه در این نسخه‌ی اندروید ممکن نیست.");
+        }
+        try {
+            Path path = new Path();
+            path.moveTo(x1, y1);
+            if (x1 != x2 || y1 != y2) {
+                path.lineTo(x2, y2);
+            }
+            GestureDescription.StrokeDescription stroke =
+                    new GestureDescription.StrokeDescription(path, 0, Math.max(30L, durationMs));
+            GestureDescription gesture = new GestureDescription.Builder().addStroke(stroke).build();
+            boolean ok = dispatchGesture(gesture, null, null);
+            if (!ok) {
+                return error("gesture_failed", label + " روی صفحه ممکن نشد.");
+            }
+            JSONObject out = new JSONObject();
+            out.put("success", true);
+            out.put("message", label + " انجام شد.");
+            return out;
+        } catch (Throwable t) {
+            return error("accessibility_error", "خطا در " + label + ": " + t.getClass().getSimpleName());
+        }
+    }
+
+    private JSONObject doStartRecording(String name) {
+        synchronized (recordedSteps) {
+            recordedSteps.clear();
+        }
+        recordingName = name == null ? "" : name.trim();
+        lastTypeKey = "";
+        lastTypeAt = 0L;
+        recording = true;
+        JSONObject out = new JSONObject();
+        try {
+            out.put("success", true);
+            out.put("message", "ضبط ماکرو شروع شد. حالا در برنامه‌ها کارها را انجام بده و بعد بگو ضبط تمام شد.");
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private JSONObject doStopRecording() {
+        recording = false;
+        JSONArray arr = new JSONArray();
+        synchronized (recordedSteps) {
+            for (JSONObject s : recordedSteps) {
+                arr.put(s);
+            }
+            recordedSteps.clear();
+        }
+        lastTypeKey = "";
+        JSONObject out = new JSONObject();
+        try {
+            out.put("success", true);
+            out.put("name", recordingName);
+            out.put("count", arr.length());
+            out.put("steps", arr);
+        } catch (Exception ignored) {
+        }
+        recordingName = "";
+        return out;
     }
 
     // ------------------------------------------------------------------

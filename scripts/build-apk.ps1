@@ -117,7 +117,7 @@ if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 $baseApk = Join-Path $build 'base.apk'
 Write-Host 'Linking resources (aapt2 link)...'
 & $aapt2 link -o $baseApk -I $androidJar --manifest $manifest -A $assets --java $gen `
-    --min-sdk-version 23 --target-sdk-version 28 --version-code 11 --version-name 1.6.1 `
+    --min-sdk-version 23 --target-sdk-version 28 --version-code 18 --version-name 2.2.1 `
     --auto-add-overlay $resZip
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
@@ -163,7 +163,7 @@ if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 $ks = Join-Path $project 'debug.keystore'
 $ksPass = 'android'
 $keyAlias = 'androiddebugkey'
-$outName = 'Hamyar-1.6.1.apk'
+$outName = 'Hamyar-2.2.1.apk'
 if ($Release) {
     $props = Join-Path $project 'keystore.properties'
     if (Test-Path $props) {
@@ -172,7 +172,7 @@ if ($Release) {
         $ks = Join-Path $project $map['storeFile']
         $ksPass = $map['storePassword']
         $keyAlias = $map['keyAlias']
-        $outName = 'Hamyar-1.6.1-release.apk'
+        $outName = 'Hamyar-2.2.1-release.apk'
     } else {
         Write-Host 'keystore.properties not found; signing release build with debug key.'
     }

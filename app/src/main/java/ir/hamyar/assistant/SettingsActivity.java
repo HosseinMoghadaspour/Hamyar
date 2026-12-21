@@ -3,6 +3,7 @@ package ir.hamyar.assistant;
 import android.Manifest;
 import android.app.Activity;
 import android.app.TimePickerDialog;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -55,6 +56,45 @@ public class SettingsActivity extends Activity {
     private Switch confirmSms;
     private Switch webSearch;
     private Switch bubbleEnabled;
+    private Switch autonomyMode;
+    private Switch backgroundAssistant;
+    private Switch drivingMode;
+    private Switch guestMode;
+    private Switch translationMode;
+    private Switch privateMode;
+    private Switch proactiveAlerts;
+    private Switch autoReplyDriving;
+    private Switch bigFont;
+    private Switch lightTheme;
+    private Switch wakeLowPower;
+    private EditText tokenBudget;
+    private EditText voicePin;
+    private EditText appLockPin;
+    private EditText haUrl;
+    private EditText haToken;
+    private TextView wakeStats;
+    private Switch autoBackupEnabled;
+    private TextView autoBackupTime;
+    private TextView backupStatus;
+    private int autoBackupHour = 3;
+    private int autoBackupMinute = 0;
+    private TextView backupBtn;
+    private TextView restoreBtn;
+    private TextView saveBackupBtn;
+    private static final int REQ_RESTORE = 7301;
+    private static final int REQ_SCREEN_CAPTURE = 7302;
+    private static final int REQ_SAVE_BACKUP = 7303;
+    private TextView[] styleViews;
+    private String selectedStyle = "casual";
+    private static final String[] STYLE_VALUES = {"casual", "formal", "short"};
+    private TextView clearMemoryBtn;
+    private TextView profilesStatus;
+    private TextView addFamilyVoiceBtn;
+    private TextView addChildVoiceBtn;
+    private TextView clearProfilesBtn;
+    private TextView exportChatBtn;
+    private TextView usageStatus;
+    private TextView resetUsageBtn;
 
     // Wake word card
     private EditText wakeWord;
@@ -86,11 +126,20 @@ public class SettingsActivity extends Activity {
     private TextView testResult;
     private TextView permStatus;
     private TextView grantPermsBtn;
+    private TextView openWizardBtn;
     private TextView openAppSettingsBtn;
     private TextView accessStatus;
     private TextView openAccessibilityBtn;
     private TextView openDefaultAssistantBtn;
     private TextView overlayGrantBtn;
+    private TextView screenCaptureStatus;
+    private TextView screenCaptureBtn;
+    private TextView deviceAdminStatus;
+    private TextView deviceAdminBtn;
+    private TextView writeSettingsStatus;
+    private TextView writeSettingsBtn;
+    private TextView dndAccessStatus;
+    private TextView dndAccessBtn;
     private TextView saveBtn;
     private TextView saveTopBtn;
 
@@ -98,6 +147,11 @@ public class SettingsActivity extends Activity {
     private TextView[] reasoningViews;
     private String selectedReasoning = "medium";
     private static final String[] REASONING_VALUES = {"low", "medium", "high"};
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Ui.wrap(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -114,6 +168,7 @@ public class SettingsActivity extends Activity {
         }
         // Step 2: fonts are optional eye-candy; FontHelper already swallows all errors.
         FontHelper.apply(findViewById(R.id.rootView));
+        Ui.applyTheme(findViewById(R.id.rootView));
 
         // Step 3: bind views and load settings.
         try {
@@ -121,6 +176,7 @@ public class SettingsActivity extends Activity {
             bindViews();
             initPresets();
             initReasoningChips();
+            initStyleChips();
             loadValues();
             bindListeners();
             refreshStatusViews();
@@ -147,6 +203,37 @@ public class SettingsActivity extends Activity {
         confirmSms = (Switch) findViewById(R.id.confirmSms);
         webSearch = (Switch) findViewById(R.id.webSearch);
         bubbleEnabled = (Switch) findViewById(R.id.bubbleEnabled);
+        autonomyMode = (Switch) findViewById(R.id.autonomyMode);
+        backgroundAssistant = (Switch) findViewById(R.id.backgroundAssistant);
+        drivingMode = (Switch) findViewById(R.id.drivingMode);
+        guestMode = (Switch) findViewById(R.id.guestMode);
+        translationMode = (Switch) findViewById(R.id.translationMode);
+        privateMode = (Switch) findViewById(R.id.privateMode);
+        proactiveAlerts = (Switch) findViewById(R.id.proactiveAlerts);
+        autoReplyDriving = (Switch) findViewById(R.id.autoReplyDriving);
+        bigFont = (Switch) findViewById(R.id.bigFont);
+        lightTheme = (Switch) findViewById(R.id.lightTheme);
+        wakeLowPower = (Switch) findViewById(R.id.wakeLowPower);
+        wakeStats = (TextView) findViewById(R.id.wakeStats);
+        tokenBudget = (EditText) findViewById(R.id.tokenBudget);
+        voicePin = (EditText) findViewById(R.id.voicePin);
+        appLockPin = (EditText) findViewById(R.id.appLockPin);
+        haUrl = (EditText) findViewById(R.id.haUrl);
+        haToken = (EditText) findViewById(R.id.haToken);
+        backupBtn = (TextView) findViewById(R.id.backupBtn);
+        restoreBtn = (TextView) findViewById(R.id.restoreBtn);
+        saveBackupBtn = (TextView) findViewById(R.id.saveBackupBtn);
+        autoBackupEnabled = (Switch) findViewById(R.id.autoBackupEnabled);
+        autoBackupTime = (TextView) findViewById(R.id.autoBackupTime);
+        backupStatus = (TextView) findViewById(R.id.backupStatus);
+        clearMemoryBtn = (TextView) findViewById(R.id.clearMemoryBtn);
+        profilesStatus = (TextView) findViewById(R.id.profilesStatus);
+        addFamilyVoiceBtn = (TextView) findViewById(R.id.addFamilyVoiceBtn);
+        addChildVoiceBtn = (TextView) findViewById(R.id.addChildVoiceBtn);
+        clearProfilesBtn = (TextView) findViewById(R.id.clearProfilesBtn);
+        exportChatBtn = (TextView) findViewById(R.id.exportChatBtn);
+        usageStatus = (TextView) findViewById(R.id.usageStatus);
+        resetUsageBtn = (TextView) findViewById(R.id.resetUsageBtn);
 
         wakeWord = (EditText) findViewById(R.id.wakeWord);
         wakeEnabled = (Switch) findViewById(R.id.wakeEnabled);
@@ -172,11 +259,20 @@ public class SettingsActivity extends Activity {
         testResult = (TextView) findViewById(R.id.testResult);
         permStatus = (TextView) findViewById(R.id.permStatus);
         grantPermsBtn = (TextView) findViewById(R.id.grantPermsBtn);
+        openWizardBtn = (TextView) findViewById(R.id.openWizardBtn);
         openAppSettingsBtn = (TextView) findViewById(R.id.openAppSettingsBtn);
         accessStatus = (TextView) findViewById(R.id.accessStatus);
         openAccessibilityBtn = (TextView) findViewById(R.id.openAccessibilityBtn);
         openDefaultAssistantBtn = (TextView) findViewById(R.id.openDefaultAssistantBtn);
         overlayGrantBtn = (TextView) findViewById(R.id.overlayGrantBtn);
+        screenCaptureStatus = (TextView) findViewById(R.id.screenCaptureStatus);
+        screenCaptureBtn = (TextView) findViewById(R.id.screenCaptureBtn);
+        deviceAdminStatus = (TextView) findViewById(R.id.deviceAdminStatus);
+        deviceAdminBtn = (TextView) findViewById(R.id.deviceAdminBtn);
+        writeSettingsStatus = (TextView) findViewById(R.id.writeSettingsStatus);
+        writeSettingsBtn = (TextView) findViewById(R.id.writeSettingsBtn);
+        dndAccessStatus = (TextView) findViewById(R.id.dndAccessStatus);
+        dndAccessBtn = (TextView) findViewById(R.id.dndAccessBtn);
         saveBtn = (TextView) findViewById(R.id.saveBtn);
         saveTopBtn = (TextView) findViewById(R.id.saveTopBtn);
     }
@@ -257,6 +353,35 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    private void initStyleChips() {
+        int[] ids = {R.id.styleCasual, R.id.styleFormal, R.id.styleShort};
+        styleViews = new TextView[ids.length];
+        for (int i = 0; i < ids.length; i++) {
+            styleViews[i] = (TextView) findViewById(ids[i]);
+            final String value = STYLE_VALUES[i];
+            styleViews[i].setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    selectedStyle = value;
+                    updateStyleChips();
+                }
+            });
+        }
+        selectedStyle = prefs.getResponseStyle();
+        updateStyleChips();
+    }
+
+    private void updateStyleChips() {
+        if (styleViews == null) {
+            return;
+        }
+        for (int i = 0; i < STYLE_VALUES.length; i++) {
+            boolean selected = STYLE_VALUES[i].equals(selectedStyle);
+            styleViews[i].setBackgroundResource(selected ? R.drawable.bg_chip_selected : R.drawable.bg_chip);
+            styleViews[i].setTextColor(selected ? 0xFFFFFFFF : 0xFFDCE4FF);
+        }
+    }
+
     private void loadValues() {
         baseUrl.setText(prefs.getBaseUrl());
         apiKey.setText(prefs.getApiKey());
@@ -273,6 +398,29 @@ public class SettingsActivity extends Activity {
         confirmSms.setChecked(prefs.isConfirmSms());
         webSearch.setChecked(prefs.isWebSearchEnabled());
         bubbleEnabled.setChecked(prefs.isBubbleEnabled());
+        autonomyMode.setChecked(prefs.isAutonomyMode());
+        backgroundAssistant.setChecked(prefs.isBackgroundAssistantEnabled());
+        drivingMode.setChecked(prefs.isDrivingMode());
+        guestMode.setChecked(prefs.isGuestMode());
+        translationMode.setChecked(prefs.isTranslationMode());
+        privateMode.setChecked(prefs.isPrivateMode());
+        proactiveAlerts.setChecked(prefs.isProactiveAlerts());
+        autoReplyDriving.setChecked(prefs.isAutoReplyDriving());
+        bigFont.setChecked(prefs.isBigFont());
+        lightTheme.setChecked(prefs.isLightTheme());
+        wakeLowPower.setChecked(prefs.isWakeLowPower());
+        tokenBudget.setText(prefs.getTokenBudget() > 0
+                ? String.valueOf(prefs.getTokenBudget()) : "");
+        voicePin.setText(prefs.getVoicePin());
+        appLockPin.setText(prefs.getAppLockPin());
+        haUrl.setText(prefs.getHomeAssistantUrl());
+        haToken.setText(prefs.getHomeAssistantToken());
+        autoBackupEnabled.setChecked(prefs.isAutoBackupEnabled());
+        autoBackupHour = prefs.getAutoBackupHour();
+        autoBackupMinute = prefs.getAutoBackupMinute();
+        updateAutoBackupTimeLabel();
+        selectedStyle = prefs.getResponseStyle();
+        updateStyleChips();
         showKey.setChecked(false);
 
         wakeWord.setText(prefs.getWakeWord());
@@ -296,6 +444,14 @@ public class SettingsActivity extends Activity {
     private void updateMorningTimeLabel() {
         String hhmm = TextUtil.toPersianDigits(TextUtil.pad2(morningHour) + ":" + TextUtil.pad2(morningMinute));
         morningTime.setText(getString(R.string.morning_time_value, hhmm));
+    }
+
+    private void updateAutoBackupTimeLabel() {
+        if (autoBackupTime == null) {
+            return;
+        }
+        String hhmm = TextUtil.toPersianDigits(TextUtil.pad2(autoBackupHour) + ":" + TextUtil.pad2(autoBackupMinute));
+        autoBackupTime.setText(getString(R.string.auto_backup_time_value, hhmm));
     }
 
     private void updateWakeSliders() {
@@ -362,6 +518,30 @@ public class SettingsActivity extends Activity {
                 Ui.openAppDetails(SettingsActivity.this);
             }
         });
+        openWizardBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                startActivity(new Intent(SettingsActivity.this, PermissionWizardActivity.class));
+            }
+        });
+        screenCaptureBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (ScreenCaptureService.isActive()) {
+                    ScreenCaptureService.stop(SettingsActivity.this);
+                    refreshStatusViews();
+                } else {
+                    try {
+                        android.media.projection.MediaProjectionManager mpm =
+                                (android.media.projection.MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
+                        if (mpm != null) {
+                            startActivityForResult(mpm.createScreenCaptureIntent(), REQ_SCREEN_CAPTURE);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        });
         openAccessibilityBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -378,6 +558,109 @@ public class SettingsActivity extends Activity {
             @Override
             public void onClick(View v) {
                 Ui.openOverlaySettings(SettingsActivity.this);
+            }
+        });
+        deviceAdminBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                boolean launched = SystemControls.requestDeviceAdmin(SettingsActivity.this);
+                if (!launched && !SystemControls.isDeviceAdminActive(SettingsActivity.this)) {
+                    Ui.openAppDetails(SettingsActivity.this);
+                }
+            }
+        });
+        writeSettingsBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                SystemControls.openWriteSettingsSettings(SettingsActivity.this);
+            }
+        });
+        dndAccessBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                SystemControls.openDndAccessSettings(SettingsActivity.this);
+            }
+        });
+        clearMemoryBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                confirmClearMemory();
+            }
+        });
+        exportChatBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exportChat();
+            }
+        });
+        resetUsageBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                prefs.resetUsage();
+                refreshStatusViews();
+                toast(getString(R.string.toast_saved));
+            }
+        });
+        backupBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                exportBackup();
+            }
+        });
+        restoreBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openRestorePicker();
+            }
+        });
+        saveBackupBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    i.putExtra(Intent.EXTRA_TITLE, "hamyar-backup.json");
+                    startActivityForResult(i, REQ_SAVE_BACKUP);
+                } catch (Exception e) {
+                    toast(getString(R.string.settings_restore_failed));
+                }
+            }
+        });
+        autoBackupTime.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                TimePickerDialog d = new TimePickerDialog(SettingsActivity.this,
+                        new TimePickerDialog.OnTimeSetListener() {
+                            @Override
+                            public void onTimeSet(TimePicker view, int hourOfDay, int minute) {
+                                autoBackupHour = hourOfDay;
+                                autoBackupMinute = minute;
+                                updateAutoBackupTimeLabel();
+                            }
+                        }, autoBackupHour, autoBackupMinute, true);
+                d.show();
+            }
+        });
+        addFamilyVoiceBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                promptProfileName("family");
+            }
+        });
+        addChildVoiceBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                promptProfileName("child");
+            }
+        });
+        clearProfilesBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                VoiceProfileStore.clear(SettingsActivity.this);
+                prefs.bumpWakeModelVersion();
+                toast(getString(R.string.voice_profile_cleared));
+                refreshStatusViews();
             }
         });
 
@@ -477,6 +760,7 @@ public class SettingsActivity extends Activity {
         if (uiBroken) {
             return;
         }
+        AppLockHelper.ensureUnlocked(this);
         try {
             refreshStatusViews();
         } catch (Throwable t) {
@@ -495,10 +779,104 @@ public class SettingsActivity extends Activity {
             // Returning from enrollment: reflect the real wake state and fresh model status.
             wakeEnabled.setChecked(prefs.isWakeEnabled());
             refreshStatusViews();
+        } else if (requestCode == REQ_RESTORE && data != null && data.getData() != null) {
+            restoreBackup(data.getData());
+        } else if (requestCode == REQ_SCREEN_CAPTURE) {
+            if (resultCode == RESULT_OK && data != null) {
+                ScreenCaptureService.start(this, resultCode, data);
+            }
+            refreshStatusViews();
+        } else if (requestCode == REQ_SAVE_BACKUP && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            try {
+                String json = BackupHelper.exportJson(this);
+                java.io.OutputStream os = getContentResolver().openOutputStream(data.getData());
+                if (os != null) {
+                    os.write(json.getBytes("UTF-8"));
+                    os.flush();
+                    os.close();
+                }
+                toast(getString(R.string.settings_backup_done));
+            } catch (Exception e) {
+                toast(getString(R.string.settings_restore_failed));
+            }
+        }
+    }
+
+    private void exportBackup() {
+        try {
+            String json = BackupHelper.exportJson(this);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/json");
+            send.putExtra(Intent.EXTRA_SUBJECT, "پشتیبان همیار");
+            send.putExtra(Intent.EXTRA_TEXT, json);
+            startActivity(Intent.createChooser(send, getString(R.string.settings_backup)));
+        } catch (Exception e) {
+            toast(getString(R.string.settings_restore_failed));
+        }
+    }
+
+    private void openRestorePicker() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_RESTORE);
+        } catch (Exception e) {
+            toast(getString(R.string.settings_restore_failed));
+        }
+    }
+
+    private void restoreBackup(Uri uri) {
+        try {
+            java.io.InputStream in = getContentResolver().openInputStream(uri);
+            if (in == null) {
+                toast(getString(R.string.settings_restore_failed));
+                return;
+            }
+            java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(in, "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append('\n');
+            }
+            reader.close();
+            in.close();
+            boolean ok = BackupHelper.importJson(this, sb.toString());
+            if (ok) {
+                toast(getString(R.string.settings_restore_done));
+                loadValues();
+                refreshStatusViews();
+            } else {
+                toast(getString(R.string.settings_restore_failed));
+            }
+        } catch (Exception e) {
+            toast(getString(R.string.settings_restore_failed));
         }
     }
 
     private void refreshStatusViews() {
+        // Family voice profiles
+        if (profilesStatus != null) {
+            List<VoiceProfileStore.Profile> profiles = VoiceProfileStore.list(this);
+            if (profiles.isEmpty()) {
+                profilesStatus.setText(R.string.voice_profiles_none);
+                profilesStatus.setTextColor(0xFF94A3C4);
+                clearProfilesBtn.setVisibility(View.GONE);
+            } else {
+                StringBuilder sb = new StringBuilder();
+                for (VoiceProfileStore.Profile p : profiles) {
+                    if (sb.length() > 0) {
+                        sb.append("، ");
+                    }
+                    sb.append(p.name).append(" (")
+                            .append("child".equals(p.role) ? "کودک" : "خانواده").append(")");
+                }
+                profilesStatus.setText(getString(R.string.voice_profiles_status, sb.toString()));
+                profilesStatus.setTextColor(0xFF34D399);
+                clearProfilesBtn.setVisibility(View.VISIBLE);
+            }
+        }
         List<String> missing = Ui.missingPermissions(this);
         if (missing.isEmpty()) {
             permStatus.setText(R.string.settings_permissions_all);
@@ -520,6 +898,48 @@ public class SettingsActivity extends Activity {
 
         overlayGrantBtn.setVisibility(Ui.canDrawOverlays(this) ? View.GONE : View.VISIBLE);
 
+        boolean screenCapture = ScreenCaptureService.isActive();
+        screenCaptureStatus.setText(screenCapture
+                ? R.string.settings_screen_capture_on : R.string.settings_screen_capture_off);
+        screenCaptureStatus.setTextColor(screenCapture ? 0xFF34D399 : 0xFFFBBF24);
+        screenCaptureBtn.setText(screenCapture
+                ? R.string.settings_screen_capture_disable : R.string.settings_screen_capture_enable);
+
+        // Full system control special accesses
+        if (SystemControls.isDeviceAdminActive(this)) {
+            deviceAdminStatus.setText(R.string.settings_device_admin_on);
+            deviceAdminStatus.setTextColor(0xFF34D399);
+            deviceAdminBtn.setVisibility(View.GONE);
+        } else {
+            deviceAdminStatus.setText(R.string.settings_device_admin_off);
+            deviceAdminStatus.setTextColor(0xFFFBBF24);
+            deviceAdminBtn.setVisibility(View.VISIBLE);
+        }
+        if (SystemControls.isWriteSettingsEnabled(this)) {
+            writeSettingsStatus.setText(R.string.settings_write_settings_on);
+            writeSettingsStatus.setTextColor(0xFF34D399);
+            writeSettingsBtn.setVisibility(View.GONE);
+        } else {
+            writeSettingsStatus.setText(R.string.settings_write_settings_off);
+            writeSettingsStatus.setTextColor(0xFFFBBF24);
+            writeSettingsBtn.setVisibility(View.VISIBLE);
+        }
+        if (SystemControls.isDndAccessEnabled(this)) {
+            dndAccessStatus.setText(R.string.settings_dnd_access_on);
+            dndAccessStatus.setTextColor(0xFF34D399);
+            dndAccessBtn.setVisibility(View.GONE);
+        } else {
+            dndAccessStatus.setText(R.string.settings_dnd_access_off);
+            dndAccessStatus.setTextColor(0xFFFBBF24);
+            dndAccessBtn.setVisibility(View.VISIBLE);
+        }
+
+        if (wakeStats != null) {
+            long minutes = prefs.getWakeListenSeconds() / 60L;
+            wakeStats.setText(getString(R.string.wake_stats_fmt,
+                    TextUtil.toPersianDigits(String.valueOf(minutes)),
+                    TextUtil.toPersianDigits(String.valueOf(prefs.getWakeTriggers()))));
+        }
         // Wake word model status (custom wake word aware)
         String currentWord = prefs.getWakeWord();
         String modelWord = prefs.getWakeModelWord();
@@ -547,15 +967,42 @@ public class SettingsActivity extends Activity {
             openNotifAccessBtn.setVisibility(View.VISIBLE);
         }
 
-        // Long-term memory count
+        // Long-term memory count + a short preview of the newest items
         int memories = countMemories();
         if (memories > 0) {
+            String extra = topMemoriesPreview();
             memoryStatus.setText(getString(R.string.settings_memory_value,
-                    TextUtil.toPersianDigits(String.valueOf(memories))));
+                    TextUtil.toPersianDigits(String.valueOf(memories))) + (extra.isEmpty() ? "" : "\n" + extra));
             memoryStatus.setTextColor(0xFF34D399);
         } else {
             memoryStatus.setText(R.string.settings_memory_empty);
             memoryStatus.setTextColor(0xFF94A3C4);
+        }
+        clearMemoryBtn.setVisibility(memories > 0 ? View.VISIBLE : View.GONE);
+
+        if (usageStatus != null) {
+            long tokens = prefs.getUsageChars() / 4;
+            String usage = getString(R.string.settings_usage_fmt,
+                    TextUtil.toPersianDigits(String.valueOf(prefs.getUsageRequests())),
+                    TextUtil.toPersianDigits(String.valueOf(tokens)));
+            long avg = prefs.getAverageResponseMs();
+            if (avg > 0) {
+                usage = usage + "\n" + getString(R.string.settings_avg_response_fmt,
+                        TextUtil.toPersianDigits(String.valueOf(avg)));
+            }
+            usageStatus.setText(usage);
+        }
+        if (backupStatus != null) {
+            long last = prefs.getLastBackupAt();
+            if (last > 0) {
+                backupStatus.setText(getString(R.string.auto_backup_status_fmt,
+                        TextUtil.jalaliDateFa(last) + " " + TextUtil.timeFa(last),
+                        prefs.getLastBackupPath()));
+                backupStatus.setTextColor(0xFF34D399);
+            } else {
+                backupStatus.setText(R.string.auto_backup_status_none);
+                backupStatus.setTextColor(0xFF94A3C4);
+            }
         }
 
         // Battery optimization exemption status
@@ -665,6 +1112,126 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    private String topMemoriesPreview() {
+        ChatStore cs = null;
+        try {
+            cs = new ChatStore(this);
+            List<ChatStore.Memory> list = cs.listMemories(3);
+            StringBuilder sb = new StringBuilder();
+            for (ChatStore.Memory m : list) {
+                if (sb.length() > 0) {
+                    sb.append("\n");
+                }
+                sb.append("• ").append(TextUtil.truncate(m.content, 70));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        } finally {
+            if (cs != null) {
+                try {
+                    cs.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private void promptProfileName(final String role) {
+        final EditText input = new EditText(this);
+        input.setHint(R.string.voice_profile_name_hint);
+        input.setSingleLine(true);
+        input.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.voice_profile_name_title)
+                .setView(input)
+                .setPositiveButton(R.string.voice_profile_name_ok,
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface dialog, int which) {
+                                String name = input.getText().toString().trim();
+                                if (name.isEmpty()) {
+                                    name = "child".equals(role) ? "کودک" : "عضو خانواده";
+                                }
+                                Intent i = new Intent(SettingsActivity.this, VoiceSetupActivity.class);
+                                i.putExtra(VoiceSetupActivity.EXTRA_PROFILE_NAME, name);
+                                i.putExtra(VoiceSetupActivity.EXTRA_PROFILE_ROLE, role);
+                                startActivityForResult(i, REQ_VOICE_SETUP);
+                            }
+                        })
+                .setNegativeButton(R.string.voice_profile_name_cancel, null)
+                .show();
+    }
+
+    private void confirmClearMemory() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(R.string.settings_clear_memory)
+                .setMessage(R.string.settings_clear_memory_confirm)
+                .setPositiveButton(R.string.settings_clear_memory_yes, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        ChatStore cs = null;
+                        try {
+                            cs = new ChatStore(SettingsActivity.this);
+                            cs.clearMemories();
+                            toast(getString(R.string.settings_clear_memory_done));
+                        } catch (Exception ignored) {
+                        } finally {
+                            if (cs != null) {
+                                try {
+                                    cs.close();
+                                } catch (Exception ignored) {
+                                }
+                            }
+                        }
+                        refreshStatusViews();
+                    }
+                })
+                .setNegativeButton(R.string.settings_clear_memory_no, null)
+                .show();
+    }
+
+    private void exportChat() {
+        ChatStore cs = null;
+        try {
+            cs = new ChatStore(this);
+            List<Message> all = cs.all();
+            if (all.isEmpty()) {
+                toast(getString(R.string.settings_export_empty));
+                return;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append("گفتگوهای همیار\n\n");
+            for (Message m : all) {
+                String who;
+                if (Message.ROLE_USER.equals(m.role)) {
+                    who = "شما";
+                } else if (Message.ROLE_ASSISTANT.equals(m.role)) {
+                    who = "همیار";
+                } else {
+                    who = "رویداد";
+                }
+                sb.append(who).append(" (").append(TextUtil.jalaliDateFa(m.createdAt))
+                        .append(" ").append(TextUtil.timeFa(m.createdAt)).append("):\n")
+                        .append(m.content == null ? "" : m.content).append("\n\n");
+            }
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("text/plain");
+            send.putExtra(Intent.EXTRA_SUBJECT, "گفتگوهای همیار");
+            send.putExtra(Intent.EXTRA_TEXT, sb.toString());
+            startActivity(Intent.createChooser(send, getString(R.string.settings_export_chat)));
+        } catch (Exception e) {
+            toast(getString(R.string.settings_export_empty));
+        } finally {
+            if (cs != null) {
+                try {
+                    cs.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
     private void saveAll() {
         String url = baseUrl.getText().toString().trim();
         String key = apiKey.getText().toString().trim();
@@ -696,6 +1263,32 @@ public class SettingsActivity extends Activity {
         prefs.setConfirmSms(confirmSms.isChecked());
         prefs.setWebSearchEnabled(webSearch.isChecked());
         prefs.setReasoningEffort(selectedReasoning);
+        prefs.setAutonomyMode(autonomyMode.isChecked());
+        prefs.setBackgroundAssistantEnabled(backgroundAssistant.isChecked());
+        prefs.setResponseStyle(selectedStyle);
+        prefs.setDrivingMode(drivingMode.isChecked());
+        prefs.setGuestMode(guestMode.isChecked());
+        prefs.setTranslationMode(translationMode.isChecked());
+        prefs.setPrivateMode(privateMode.isChecked());
+        prefs.setProactiveAlerts(proactiveAlerts.isChecked());
+        prefs.setAutoReplyDriving(autoReplyDriving.isChecked());
+        prefs.setBigFont(bigFont.isChecked());
+        prefs.setLightTheme(lightTheme.isChecked());
+        prefs.setWakeLowPower(wakeLowPower.isChecked());
+        try {
+            String tb = tokenBudget.getText().toString().trim();
+            prefs.setTokenBudget(tb.isEmpty() ? 0 : Integer.parseInt(TextUtil.normalizeDigits(tb)));
+        } catch (Exception ignored) {
+            prefs.setTokenBudget(0);
+        }
+        prefs.setVoicePin(TextUtil.normalizeDigits(voicePin.getText().toString().trim()));
+        prefs.setAppLockPin(TextUtil.normalizeDigits(appLockPin.getText().toString().trim()));
+        prefs.setHomeAssistantUrl(haUrl.getText().toString().trim());
+        prefs.setHomeAssistantToken(haToken.getText().toString().trim());
+        prefs.setAutoBackupEnabled(autoBackupEnabled.isChecked());
+        prefs.setAutoBackupHour(autoBackupHour);
+        prefs.setAutoBackupMinute(autoBackupMinute);
+        BackupScheduler.reschedule(this);
         prefs.setMorningEnabled(morningEnabled.isChecked());
         prefs.setMorningHour(morningHour);
         prefs.setMorningMinute(morningMinute);

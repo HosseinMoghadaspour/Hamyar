@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.provider.Settings;
@@ -26,13 +27,33 @@ public final class Ui {
             Manifest.permission.RECORD_AUDIO,
             Manifest.permission.READ_CONTACTS,
             Manifest.permission.CALL_PHONE,
+            Manifest.permission.ANSWER_PHONE_CALLS,
+            Manifest.permission.READ_CALL_LOG,
             Manifest.permission.SEND_SMS,
+            Manifest.permission.READ_SMS,
+            Manifest.permission.RECEIVE_SMS,
             Manifest.permission.CAMERA,
             Manifest.permission.READ_CALENDAR,
-            Manifest.permission.WRITE_CALENDAR
+            Manifest.permission.WRITE_CALENDAR,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
     };
 
     private Ui() {
+    }
+
+    /** Applies the optional large-font setting to an activity's base context. */
+    public static Context wrap(Context base) {
+        try {
+            AppPrefs prefs = AppPrefs.get(base);
+            if (prefs.isBigFont()) {
+                Configuration config = new Configuration(base.getResources().getConfiguration());
+                config.fontScale = Math.max(config.fontScale, 1.25f);
+                return base.createConfigurationContext(config);
+            }
+        } catch (Exception ignored) {
+        }
+        return base;
     }
 
     public static void setupWindow(Activity activity) {
@@ -40,8 +61,164 @@ public final class Ui {
         decor.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         FontHelper.init(activity);
         Window w = activity.getWindow();
-        w.setStatusBarColor(0xFF0B1020);
-        w.setNavigationBarColor(0xFF0B1020);
+        boolean light = false;
+        try {
+            light = AppPrefs.get(activity).isLightTheme();
+        } catch (Exception ignored) {
+        }
+        if (light) {
+            w.setStatusBarColor(0xFFF5F7FB);
+            w.setNavigationBarColor(0xFFF5F7FB);
+            int flags = decor.getSystemUiVisibility();
+            if (Build.VERSION.SDK_INT >= 23) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            }
+            if (Build.VERSION.SDK_INT >= 26) {
+                flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            }
+            decor.setSystemUiVisibility(flags);
+        } else {
+            w.setStatusBarColor(0xFF0B1020);
+            w.setNavigationBarColor(0xFF0B1020);
+        }
+    }
+
+    /** Applies the optional light theme by re-coloring the view tree at runtime. */
+    public static void applyTheme(View root) {
+        if (root == null) {
+            return;
+        }
+        boolean light = false;
+        try {
+            light = AppPrefs.get(root.getContext()).isLightTheme();
+        } catch (Exception ignored) {
+        }
+        if (!light) {
+            return;
+        }
+        try {
+            root.setBackgroundColor(0xFFF5F7FB);
+            tintTree(root, true);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static int themedColor(Context c, int color) {
+        try {
+            if (AppPrefs.get(c).isLightTheme()) {
+                return mapTextColor(color);
+            }
+        } catch (Exception ignored) {
+        }
+        return color;
+    }
+
+    private static int mapTextColor(int color) {
+        int a = android.graphics.Color.alpha(color);
+        int r = android.graphics.Color.red(color);
+        int g = android.graphics.Color.green(color);
+        int b = android.graphics.Color.blue(color);
+        if (a < 20) {
+            return color;
+        }
+        // Common dark-theme text colors.
+        if (r > 235 && g > 240 && b > 245) {
+            if (r > 250 && g > 250 && b > 250) {
+                return 0xFFFFFFFF; // pure white stays (accent buttons)
+            }
+            return 0xFF1A2233; // #F4F6FF
+        }
+        if (r >= 190 && r <= 235 && g >= 200 && g <= 235 && b >= 225) {
+            return 0xFF2B3550; // #DCE4FF / #C9D2EA
+        }
+        if (Math.abs(r - 0x94) < 20 && Math.abs(g - 0xA3) < 20 && Math.abs(b - 0xC4) < 20) {
+            return 0xFF5A647A;
+        }
+        if (Math.abs(r - 0x6B) < 20 && Math.abs(g - 0x7A) < 20 && Math.abs(b - 0x9B) < 20) {
+            return 0xFF7A8499;
+        }
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(color, hsv);
+        if (hsv[1] < 0.35f && hsv[2] > 0.6f) {
+            return 0xFF2B3550;
+        }
+        return color;
+    }
+
+    private static boolean containsWhiteText(View v) {
+        if (v instanceof android.widget.TextView) {
+            int c = ((android.widget.TextView) v).getCurrentTextColor();
+            if (c == 0xFFFFFFFF) {
+                return true;
+            }
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                View child = g.getChildAt(i);
+                if (child instanceof android.widget.TextView
+                        && ((android.widget.TextView) child).getCurrentTextColor() == 0xFFFFFFFF) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void tintTree(View v, boolean isRoot) {
+        if (v == null) {
+            return;
+        }
+        android.graphics.drawable.Drawable bg = v.getBackground();
+        boolean keepAccent = v instanceof android.widget.TextView && containsWhiteText(v);
+        if (v instanceof android.widget.TextView) {
+            android.widget.TextView tv = (android.widget.TextView) v;
+            int original = tv.getCurrentTextColor();
+            if (original == 0xFFFFFFFF || original == 0xFFFFFFFF) {
+                // keep white text on accent backgrounds
+            } else {
+                tv.setTextColor(mapTextColor(original));
+            }
+            if (tv instanceof android.widget.EditText) {
+                tv.setHintTextColor(0xFF7A8499);
+            }
+        }
+        if (v instanceof android.widget.ImageView) {
+            try {
+                android.widget.ImageView iv = (android.widget.ImageView) v;
+                android.content.res.ColorStateList tint = iv.getImageTintList();
+                if (tint != null) {
+                    int c = tint.getDefaultColor();
+                    if (c == 0xFFC9D2EA || c == 0xFFDCE4FF || c == 0xFFF4F6FF || c == 0xFFFFFFFF) {
+                        iv.setImageTintList(android.content.res.ColorStateList.valueOf(0xFF2B3550));
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (bg != null && !isRoot && !(v instanceof android.widget.ImageView)) {
+            boolean accentChild = !(v instanceof android.widget.TextView) && containsWhiteText(v);
+            if (!keepAccent && !accentChild) {
+                try {
+                    int fill = v instanceof android.widget.ImageButton ? 0xFFE8ECF5 : 0xFFFFFFFF;
+                    bg.mutate().setColorFilter(new android.graphics.PorterDuffColorFilter(
+                            fill, android.graphics.PorterDuff.Mode.SRC_ATOP));
+                } catch (Exception ignored) {
+                }
+            }
+        } else if (bg != null && !isRoot && v instanceof android.widget.ImageButton) {
+            try {
+                bg.mutate().setColorFilter(new android.graphics.PorterDuffColorFilter(
+                        0xFFE8ECF5, android.graphics.PorterDuff.Mode.SRC_ATOP));
+            } catch (Exception ignored) {
+            }
+        }
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) {
+                tintTree(g.getChildAt(i), false);
+            }
+        }
     }
 
     public static int dp(Context c, float value) {
@@ -77,6 +254,22 @@ public final class Ui {
         }
         if (Manifest.permission.SEND_SMS.equals(permission)) {
             return c.getString(R.string.perm_sms);
+        }
+        if (Manifest.permission.READ_SMS.equals(permission)) {
+            return c.getString(R.string.perm_read_sms);
+        }
+        if (Manifest.permission.RECEIVE_SMS.equals(permission)) {
+            return c.getString(R.string.perm_receive_sms);
+        }
+        if (Manifest.permission.READ_CALL_LOG.equals(permission)) {
+            return c.getString(R.string.perm_call_log);
+        }
+        if (Manifest.permission.ANSWER_PHONE_CALLS.equals(permission)) {
+            return c.getString(R.string.perm_answer_calls);
+        }
+        if (Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)
+                || Manifest.permission.ACCESS_COARSE_LOCATION.equals(permission)) {
+            return c.getString(R.string.perm_location);
         }
         if (Manifest.permission.CAMERA.equals(permission)) {
             return c.getString(R.string.perm_camera);

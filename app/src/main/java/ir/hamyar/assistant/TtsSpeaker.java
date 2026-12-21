@@ -97,6 +97,30 @@ public class TtsSpeaker {
         return speaking;
     }
 
+    /** Chooses Persian or English TTS voice for live translation mode based on the script. */
+    public static String detectLang(String text, String fallback) {
+        if (text == null) {
+            return fallback;
+        }
+        int fa = 0;
+        int en = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= '\u0600' && c <= '\u06FF') {
+                fa++;
+            } else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+                en++;
+            }
+        }
+        if (en > fa * 2 && en > 3) {
+            return "en-US";
+        }
+        if (fa > 0) {
+            return "fa-IR";
+        }
+        return fallback;
+    }
+
     public void speak(final String text, String baseUrl, String apiKey, String model, String voice, String lang,
                       Callback callback) {
         if (released) {

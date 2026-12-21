@@ -2,6 +2,7 @@ package ir.hamyar.assistant;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
@@ -30,6 +31,8 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
 
     /** Fired by MorningBriefingReceiver to run a routine prompt in the dialog. */
     public static final String ACTION_ROUTINE = "ir.hamyar.assistant.action.ROUTINE_PROMPT";
+    /** Optional title shown in the dialog for a routine (e.g. «⏰ روتین: ...»). */
+    public static final String EXTRA_ROUTINE_LABEL = "routine_label";
 
     private static final int STATE_IDLE = 0;
     private static final int STATE_LISTENING = 1;
@@ -41,6 +44,11 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
     private static final int HISTORY_LIMIT = 30;
     private static final int HISTORY_CONTENT_LIMIT = 6000;
     private static final long AUTO_CLOSE_MS = 30000L;
+    private static volatile boolean visible = false;
+
+    public static boolean isVisible() {
+        return visible;
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -61,6 +69,8 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
     private ImageButton micBtn;
 
     private AudioRecorder recorder;
+    private OfflineSpeechHelper offlineSpeech;
+    private boolean offlineVoiceMode = false;
     private Runnable pendingRecorderStart;
     private int state = STATE_IDLE;
     private volatile int sessionGen = 0;
@@ -68,7 +78,9 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
     private boolean destroyed = false;
     private boolean pendingWakeStart = false;
     private String pendingRoutinePrompt = null;
+    private String pendingRoutineLabel = null;
     private boolean routineTurn = false;
+    private long turnStartedAt = 0L;
 
     private final StringBuilder streamBuf = new StringBuilder();
     private boolean streamUpdateScheduled = false;
@@ -80,6 +92,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             if (answerText != null && !destroyed) {
                 answerText.setText(streamBuf.length() > 0 ? streamBuf.toString()
                         : getString(R.string.wake_dialog_thinking_placeholder));
+                syncOverlay();
             }
         }
     };
@@ -87,11 +100,16 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
     private final Runnable autoCloseRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!destroyed && resumed && state == STATE_IDLE) {
+            if (!destroyed && state == STATE_IDLE) {
                 finish();
             }
         }
     };
+
+    @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Ui.wrap(newBase));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -102,10 +120,13 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
                 pendingWakeStart = true;
             } else if (ACTION_ROUTINE.equals(getIntent().getAction())) {
                 pendingRoutinePrompt = getIntent().getStringExtra(MorningRoutine.EXTRA_PROMPT);
+                pendingRoutineLabel = getIntent().getStringExtra(EXTRA_ROUTINE_LABEL);
             }
         }
         showOverLockScreen();
         setupTranslucentWindow();
+        AssistantOverlayService.start(this);
+        AssistantOverlayService.update(this, BorderGlowView.MODE_IDLE, "", "", "", "", "", false);
         setContentView(R.layout.activity_wake_dialog);
         FontHelper.apply(findViewById(R.id.wakeRoot));
 
@@ -189,6 +210,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             cancelAutoClose();
             pendingWakeStart = false;
             pendingRoutinePrompt = intent.getStringExtra(MorningRoutine.EXTRA_PROMPT);
+            pendingRoutineLabel = intent.getStringExtra(EXTRA_ROUTINE_LABEL);
             if (resumed) {
                 startPendingRoutine();
             }
@@ -199,6 +221,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             cancelAutoClose();
             pendingWakeStart = true;
             pendingRoutinePrompt = null;
+            pendingRoutineLabel = null;
             if (resumed) {
                 pendingWakeStart = false;
                 if (state == STATE_IDLE) {
@@ -219,7 +242,9 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             return;
         }
         String prompt = pendingRoutinePrompt;
+        String label = pendingRoutineLabel;
         pendingRoutinePrompt = null;
+        pendingRoutineLabel = null;
         if (state == STATE_SPEAKING) {
             tts.stop();
             sessionGen++;
@@ -229,13 +254,18 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         if (state != STATE_IDLE) {
             return;
         }
-        startRoutine(prompt);
+        if (label == null || label.trim().isEmpty()) {
+            label = getString(R.string.morning_label);
+        }
+        startRoutine(prompt, label);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         resumed = true;
+        visible = true;
+        AssistantOverlayService.setUiVisible(this, true, true);
         if (pendingRoutinePrompt != null) {
             startPendingRoutine();
             return;
@@ -255,36 +285,45 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         } else {
             applyStateUi();
         }
+        syncOverlay();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         resumed = false;
-        cancelAutoClose();
-        if (pendingRecorderStart != null) {
-            main.removeCallbacks(pendingRecorderStart);
-            pendingRecorderStart = null;
-        }
-        if (state == STATE_LISTENING || state == STATE_TRANSCRIBING || state == STATE_SPEAKING) {
-            sessionGen++;
-            if (recorder != null) {
-                recorder.cancel();
-                recorder = null;
+        visible = false;
+        AssistantOverlayService.setUiVisible(this, false, true);
+        if (!prefs.isBackgroundAssistantEnabled()) {
+            cancelAutoClose();
+            if (pendingRecorderStart != null) {
+                main.removeCallbacks(pendingRecorderStart);
+                pendingRecorderStart = null;
             }
-            if (state == STATE_SPEAKING) {
-                tts.stop();
+            if (state == STATE_LISTENING || state == STATE_TRANSCRIBING || state == STATE_SPEAKING) {
+                sessionGen++;
+                if (recorder != null) {
+                    recorder.cancel();
+                    recorder = null;
+                }
+                cancelOfflineSpeech();
+                if (state == STATE_SPEAKING) {
+                    tts.stop();
+                }
+                state = STATE_IDLE;
+                applyStateUi();
             }
-            state = STATE_IDLE;
-            applyStateUi();
         }
-        WakeWordService.setUiActive(false);
+        // Keep the wake-word listener paused while the assistant is still working in the background.
+        WakeWordService.setUiActive(state != STATE_IDLE);
+        syncOverlay();
     }
 
     @Override
     protected void onDestroy() {
         destroyed = true;
         resumed = false;
+        visible = false;
         sessionGen++;
         cancelAutoClose();
         if (pendingRecorderStart != null) {
@@ -295,6 +334,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             recorder.cancel();
             recorder = null;
         }
+        cancelOfflineSpeech();
         if (tts != null) {
             tts.shutdown();
         }
@@ -306,6 +346,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         if (store != null) {
             store.close();
         }
+        AssistantOverlayService.update(this, BorderGlowView.MODE_IDLE, "", "", "", "", "", false);
         super.onDestroy();
     }
 
@@ -383,7 +424,39 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             waveform.setVisibility(View.GONE);
             waveform.setLevel(0);
         }
-        WakeWordService.setUiActive(resumed && state != STATE_IDLE);
+        WakeWordService.setUiActive(state != STATE_IDLE);
+        syncOverlay();
+    }
+
+    private int currentBorderMode() {
+        switch (state) {
+            case STATE_LISTENING:
+                return BorderGlowView.MODE_LISTENING;
+            case STATE_TRANSCRIBING:
+            case STATE_THINKING:
+                return BorderGlowView.MODE_THINKING;
+            case STATE_SPEAKING:
+                return BorderGlowView.MODE_SPEAKING;
+            default:
+                return BorderGlowView.MODE_IDLE;
+        }
+    }
+
+    /** Mirrors the current dialog/border state to the system overlay so it survives app switches. */
+    private void syncOverlay() {
+        if (destroyed) {
+            return;
+        }
+        int mode = currentBorderMode();
+        boolean working = state != STATE_IDLE;
+        String st = statusText == null ? "" : statusText.getText().toString();
+        String usr = userText != null && userText.getVisibility() == View.VISIBLE
+                ? userText.getText().toString() : "";
+        String ans = answerText == null ? "" : answerText.getText().toString();
+        String ev = eventText != null && eventText.getVisibility() == View.VISIBLE
+                ? eventText.getText().toString() : "";
+        String hint = hintText == null ? "" : hintText.getText().toString();
+        AssistantOverlayService.update(this, mode, st, usr, ans, ev, hint, working);
     }
 
     private void showEvent(String text, String kind) {
@@ -397,6 +470,8 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             store.insert(Message.event(text, kind == null ? "info" : kind));
         } catch (Exception ignored) {
         }
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
     }
 
     private void showError(String message, long autoCloseMs) {
@@ -408,6 +483,8 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         answerText.setTextColor(0xFFFF9AA2);
         state = STATE_IDLE;
         applyStateUi();
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
         if (autoCloseMs > 0) {
             scheduleAutoClose(autoCloseMs);
         }
@@ -424,10 +501,14 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         main.removeCallbacks(autoCloseRunnable);
     }
 
-    private void closeDialog() {
+    private void closeFromCommand() {
         cancelAutoClose();
         sessionGen++;
         state = STATE_IDLE;
+        if (pendingRecorderStart != null) {
+            main.removeCallbacks(pendingRecorderStart);
+            pendingRecorderStart = null;
+        }
         if (tts != null) {
             tts.stop();
         }
@@ -435,7 +516,14 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             recorder.cancel();
             recorder = null;
         }
+        cancelOfflineSpeech();
+        main.removeCallbacksAndMessages(null);
+        AssistantOverlayService.dismissAllAndStop(this);
         finish();
+    }
+
+    private void closeDialog() {
+        closeFromCommand();
     }
 
     @Override
@@ -451,11 +539,14 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         if (state == STATE_LISTENING) {
             if (recorder != null) {
                 recorder.stop();
+            } else if (offlineVoiceMode && offlineSpeech != null) {
+                offlineSpeech.stop();
             } else {
                 if (pendingRecorderStart != null) {
                     main.removeCallbacks(pendingRecorderStart);
                     pendingRecorderStart = null;
                 }
+                cancelOfflineSpeech();
                 sessionGen++;
                 state = STATE_IDLE;
                 applyStateUi();
@@ -477,7 +568,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         main.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (!destroyed && resumed && state == STATE_IDLE) {
+                if (!destroyed && state == STATE_IDLE) {
                     beginListeningSession();
                 }
             }
@@ -485,7 +576,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
     }
 
     private void beginListeningSession() {
-        if (!resumed || destroyed) {
+        if (destroyed) {
             return;
         }
         cancelAutoClose();
@@ -513,7 +604,11 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             @Override
             public void run() {
                 pendingRecorderStart = null;
-                if (gen != sessionGen || destroyed || !resumed || state != STATE_LISTENING) {
+                if (gen != sessionGen || destroyed || state != STATE_LISTENING) {
+                    return;
+                }
+                if (!OfflineCommands.isOnline(WakeDialogActivity.this) || prefs.getApiKey().isEmpty()) {
+                    startOfflineVoiceForGen(gen);
                     return;
                 }
                 startRecorderForGen(gen);
@@ -522,8 +617,68 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         main.postDelayed(pendingRecorderStart, 90);
     }
 
+    private void startOfflineVoiceForGen(final int gen) {
+        if (gen != sessionGen || destroyed || state != STATE_LISTENING) {
+            return;
+        }
+        offlineVoiceMode = true;
+        offlineSpeech = new OfflineSpeechHelper(this);
+        boolean started = offlineSpeech.start(new OfflineSpeechHelper.Listener() {
+            @Override
+            public void onPartial(String text) {
+            }
+
+            @Override
+            public void onResult(final String text) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (destroyed || gen != sessionGen) {
+                            return;
+                        }
+                        offlineVoiceMode = false;
+                        offlineSpeech = null;
+                        if (text == null || text.trim().isEmpty()) {
+                            showError("چیزی نشنیدم. دوباره امتحان کن.", 12000L);
+                        } else {
+                            startTurn(text.trim(), gen);
+                        }
+                    }
+                });
+            }
+
+            @Override
+            public void onError(final String message) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (destroyed || gen != sessionGen) {
+                            return;
+                        }
+                        offlineVoiceMode = false;
+                        offlineSpeech = null;
+                        showError(message, 15000L);
+                    }
+                });
+            }
+        });
+        if (!started) {
+            offlineVoiceMode = false;
+            offlineSpeech = null;
+            showError("تشخیص گفتار آفلاین روی این گوشی در دسترس نیست؛ متن دستور را بنویس یا اینترنت را وصل کن.", 15000L);
+        }
+    }
+
+    private void cancelOfflineSpeech() {
+        offlineVoiceMode = false;
+        if (offlineSpeech != null) {
+            offlineSpeech.cancel();
+            offlineSpeech = null;
+        }
+    }
+
     private void startRecorderForGen(final int gen) {
-        if (gen != sessionGen || destroyed || !resumed || state != STATE_LISTENING) {
+        if (gen != sessionGen || destroyed || state != STATE_LISTENING) {
             return;
         }
         recorder = new AudioRecorder(this, prefs.isAutoStop(), new AudioRecorder.Listener() {
@@ -619,8 +774,8 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
     // Conversation turn (streaming + tool loop)
     // ------------------------------------------------------------------
 
-    private void startRoutine(final String prompt) {
-        if (destroyed || !resumed) {
+    private void startRoutine(final String prompt, final String label) {
+        if (destroyed) {
             return;
         }
         if (prefs.getApiKey().isEmpty()) {
@@ -630,29 +785,36 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         cancelAutoClose();
         final int gen = ++sessionGen;
         routineTurn = true;
-        userText.setText(R.string.morning_label);
+        userText.setText(label == null || label.trim().isEmpty()
+                ? getString(R.string.morning_label) : label);
         userText.setVisibility(View.VISIBLE);
         streamBuf.setLength(0);
         answerText.setTextColor(0xFFF4F6FF);
         answerText.setText(R.string.wake_dialog_thinking_placeholder);
         eventText.setVisibility(View.GONE);
         try {
-            store.insert(Message.user("بریفینگ صبحگاهی"));
+            store.insert(Message.user(userText.getText().toString()));
         } catch (Exception ignored) {
         }
         state = STATE_THINKING;
         applyStateUi();
+        turnStartedAt = System.currentTimeMillis();
+        AssistantOverlayService.notifyMessage(this);
         final String routinePrompt = prompt;
         io.execute(new Runnable() {
             @Override
             public void run() {
-                runTurn(gen, routinePrompt);
+                runTurn(gen, routinePrompt, null);
             }
         });
     }
 
     private void startTurn(final String text, final int gen) {
         if (destroyed || gen != sessionGen) {
+            return;
+        }
+        if (ConversationCommands.isCloseCommand(text)) {
+            closeFromCommand();
             return;
         }
         routineTurn = false;
@@ -669,16 +831,64 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         }
         state = STATE_THINKING;
         applyStateUi();
+        turnStartedAt = System.currentTimeMillis();
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
         io.execute(new Runnable() {
             @Override
             public void run() {
-                runTurn(gen, null);
+                runTurn(gen, null, text);
             }
         });
     }
 
-    private void runTurn(final int gen, final String extraUserPrompt) {
+    private void runTurn(final int gen, final String extraUserPrompt, final String userText) {
         try {
+            if (userText != null && ConversationCommands.isCloseCommand(userText)) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        closeFromCommand();
+                    }
+                });
+                return;
+            }
+            if (userText != null) {
+                boolean online = OfflineCommands.isOnline(getApplicationContext());
+                boolean hasKey = !prefs.getApiKey().isEmpty();
+                if (!online || !hasKey) {
+                    final String local = OfflineCommands.tryHandle(getApplicationContext(), toolExecutor, prefs, userText);
+                    if (local != null) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                finishTurnWithText(gen, local);
+                            }
+                        });
+                        return;
+                    }
+                    if (!online) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                finishTurnError(gen, "اینترنت قطع است و این دستور را هم نتوانستم آفلاین انجام دهم. دستورهای ساده مثل ساعت، چراغ‌قوه، باز کردن برنامه، زنگ و تایمر آفلاین کار می‌کنند.");
+                            }
+                        });
+                        return;
+                    }
+                }
+            }
+            final int budget = prefs.getTokenBudget();
+            if (budget > 0 && (prefs.getUsageChars() / 4) >= budget) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        finishTurnError(gen, "سقف تقریبی مصرف توکن (" + TextUtil.toPersianDigits(String.valueOf(budget))
+                                + ") پر شده است. برای ادامه، آمار مصرف را در تنظیمات صفر کن یا سقف را بیشتر کن. دستورهای آفلاین همچنان کار می‌کنند.");
+                    }
+                });
+                return;
+            }
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject()
                     .put("role", "system")
@@ -713,6 +923,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
                                 });
                             }
                         });
+                prefs.addUsage((res.content == null ? 0 : res.content.length()) + 200);
 
                 if (!res.toolCalls.isEmpty()) {
                     main.post(new Runnable() {
@@ -788,6 +999,17 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
                 }
             });
         } catch (final AiClient.ApiException e) {
+            final String local = userText == null ? null
+                    : OfflineCommands.tryHandle(getApplicationContext(), toolExecutor, prefs, userText);
+            if (local != null) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        finishTurnWithText(gen, local);
+                    }
+                });
+                return;
+            }
             main.post(new Runnable() {
                 @Override
                 public void run() {
@@ -853,7 +1075,13 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             store.insert(Message.assistant(-1, text, System.currentTimeMillis()));
         } catch (Exception ignored) {
         }
-        if (prefs.isTtsEnabled() && resumed) {
+        if (turnStartedAt > 0) {
+            prefs.addResponseTime(System.currentTimeMillis() - turnStartedAt);
+            turnStartedAt = 0L;
+        }
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
+        if (prefs.isTtsEnabled()) {
             state = STATE_SPEAKING;
             applyStateUi();
             speakReply(text, gen);
@@ -879,11 +1107,13 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         }
         state = STATE_IDLE;
         applyStateUi();
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
         scheduleAutoClose(20000L);
     }
 
     private void speakReply(final String text, final int gen) {
-        if (!resumed || !prefs.isTtsEnabled()) {
+        if (!prefs.isTtsEnabled()) {
             state = STATE_IDLE;
             applyStateUi();
             afterAnswer(gen);
@@ -891,8 +1121,10 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
         }
         state = STATE_SPEAKING;
         applyStateUi();
+        String speakLang = prefs.isTranslationMode()
+                ? TtsSpeaker.detectLang(text, prefs.getTtsLang()) : prefs.getTtsLang();
         tts.speak(text, prefs.getBaseUrl(), prefs.getApiKey(), prefs.getTtsModel(),
-                prefs.getTtsVoice(), prefs.getTtsLang(), new TtsSpeaker.Callback() {
+                prefs.getTtsVoice(), speakLang, new TtsSpeaker.Callback() {
                     @Override
                     public void onDone() {
                         if (destroyed || gen != sessionGen) {
@@ -923,11 +1155,11 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
             scheduleAutoClose(AUTO_CLOSE_MS);
             return;
         }
-        if (resumed && prefs.isContinuous()) {
+        if (prefs.isContinuous()) {
             main.postDelayed(new Runnable() {
                 @Override
                 public void run() {
-                    if (destroyed || !resumed || state != STATE_IDLE || gen != sessionGen) {
+                    if (destroyed || state != STATE_IDLE || gen != sessionGen) {
                         return;
                     }
                     if (prefs.isContinuous()) {

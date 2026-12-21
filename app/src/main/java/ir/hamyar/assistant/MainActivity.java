@@ -17,7 +17,9 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -73,12 +75,19 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     private WaveformView waveform;
 
     private AudioRecorder recorder;
+    private OfflineSpeechHelper offlineSpeech;
+    private boolean offlineVoiceMode = false;
     private Runnable pendingRecorderStart;
     private int state = STATE_IDLE;
     private volatile int sessionGen = 0;
     private boolean resumed = false;
     private boolean destroyed = false;
     private boolean assistPending = false;
+    private String overlayUser = "";
+    private String overlayAnswer = "";
+    private String overlayEvent = "";
+    private boolean appliedLightTheme = false;
+    private long turnStartedAt = 0L;
 
     private Message streamingMsg;
     private boolean streamNotifyScheduled = false;
@@ -95,6 +104,11 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     };
 
     @Override
+    protected void attachBaseContext(Context newBase) {
+        super.attachBaseContext(Ui.wrap(newBase));
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         String startAction = getIntent() == null ? null : getIntent().getAction();
@@ -106,7 +120,10 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         FontHelper.apply(findViewById(R.id.root));
 
         prefs = AppPrefs.get(this);
+        Ui.applyTheme(findViewById(R.id.root));
+        appliedLightTheme = prefs.isLightTheme();
         store = new ChatStore(this);
+        store.ensureActiveChat();
         adapter = new ChatAdapter(this);
         tts = new TtsSpeaker(this);
         toolExecutor = new ToolExecutor(this, prefs, this);
@@ -229,10 +246,23 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
+        findViewById(R.id.chatsBtn).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showChatManagerDialog();
+            }
+        });
         findViewById(R.id.newChatBtn).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                createNewChat();
+            }
+        });
+        findViewById(R.id.newChatBtn).setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View v) {
                 confirmNewChat();
+                return true;
             }
         });
 
@@ -249,7 +279,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     }
 
     private void loadHistory() {
-        List<Message> history = store.all();
+        List<Message> history = store.recent(160);
         adapter.setItems(history);
         updateEmptyState();
         scrollToBottom(false);
@@ -316,7 +346,22 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        try {
+            if (prefs != null && prefs.isLightTheme() != appliedLightTheme) {
+                recreate();
+                return;
+            }
+        } catch (Exception ignored) {
+        }
+        AppLockHelper.ensureUnlocked(this);
+        AssistantOverlayService.setUiVisible(this, true, false);
         refreshBanner();
+        try {
+            RoutineService.startIfNeeded(this);
+            HamyarWidgetProvider.refreshAll(this);
+            ShortcutHelper.refresh(this);
+        } catch (Exception ignored) {
+        }
         if (prefs.isBubbleEnabled() && Ui.canDrawOverlays(this) && !FloatingBubbleService.isRunning()) {
             FloatingBubbleService.start(this);
         }
@@ -327,30 +372,38 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         // Re-sync UI and mic ownership with the wake-word service.
         applyStateUi();
         maybeStartFromAssist();
+        syncOverlay();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         resumed = false;
-        if (pendingRecorderStart != null) {
-            main.removeCallbacks(pendingRecorderStart);
-            pendingRecorderStart = null;
-        }
-        if (state == STATE_LISTENING || state == STATE_TRANSCRIBING || state == STATE_SPEAKING) {
-            sessionGen++;
-            if (recorder != null) {
-                recorder.cancel();
-                recorder = null;
+        AssistantOverlayService.setUiVisible(this, false, false);
+        if (!prefs.isBackgroundAssistantEnabled()) {
+            if (pendingRecorderStart != null) {
+                main.removeCallbacks(pendingRecorderStart);
+                pendingRecorderStart = null;
             }
-            if (state == STATE_SPEAKING) {
-                tts.stop();
+            if (state == STATE_LISTENING || state == STATE_TRANSCRIBING || state == STATE_SPEAKING) {
+                sessionGen++;
+                if (recorder != null) {
+                    recorder.cancel();
+                    recorder = null;
+                }
+                cancelOfflineSpeech();
+                if (state == STATE_SPEAKING) {
+                    tts.stop();
+                }
+                state = STATE_IDLE;
+                applyStateUi();
             }
-            state = STATE_IDLE;
-            applyStateUi();
+            // Let the wake-word listener use the microphone again while we are in the background.
+            WakeWordService.setUiActive(false);
+        } else {
+            WakeWordService.setUiActive(state != STATE_IDLE);
         }
-        // Let the wake-word listener use the microphone again while we are in the background.
-        WakeWordService.setUiActive(false);
+        syncOverlay();
     }
 
     @Override
@@ -362,6 +415,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
             recorder.cancel();
             recorder = null;
         }
+        cancelOfflineSpeech();
         if (tts != null) {
             tts.shutdown();
         }
@@ -373,6 +427,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         if (store != null) {
             store.close();
         }
+        AssistantOverlayService.update(this, BorderGlowView.MODE_IDLE, "", "", "", "", "", false);
         super.onDestroy();
     }
 
@@ -482,7 +537,36 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         }
         // The wake-word service releases the mic while we are recording/thinking/speaking,
         // and takes it back when the chat screen is idle and in the background.
-        WakeWordService.setUiActive(resumed && state != STATE_IDLE);
+        WakeWordService.setUiActive(state != STATE_IDLE);
+        syncOverlay();
+    }
+
+    private int currentBorderMode() {
+        switch (state) {
+            case STATE_LISTENING:
+                return BorderGlowView.MODE_LISTENING;
+            case STATE_TRANSCRIBING:
+            case STATE_THINKING:
+                return BorderGlowView.MODE_THINKING;
+            case STATE_SPEAKING:
+                return BorderGlowView.MODE_SPEAKING;
+            default:
+                return BorderGlowView.MODE_IDLE;
+        }
+    }
+
+    private void syncOverlay() {
+        if (destroyed || statusText == null) {
+            return;
+        }
+        boolean working = state != STATE_IDLE;
+        if (working) {
+            AssistantOverlayService.start(this);
+        }
+        String st = statusText.getText() == null ? "" : statusText.getText().toString();
+        String hint = hintText == null || hintText.getText() == null ? "" : hintText.getText().toString();
+        AssistantOverlayService.update(this, currentBorderMode(), st, overlayUser,
+                overlayAnswer, overlayEvent, hint, working);
     }
 
     private void updateEmptyState() {
@@ -517,12 +601,15 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         if (state == STATE_LISTENING) {
             if (recorder != null) {
                 recorder.stop();
+            } else if (offlineVoiceMode && offlineSpeech != null) {
+                offlineSpeech.stop();
             } else {
                 // Recorder is still waiting for the wake-word service to release the mic.
                 if (pendingRecorderStart != null) {
                     main.removeCallbacks(pendingRecorderStart);
                     pendingRecorderStart = null;
                 }
+                cancelOfflineSpeech();
                 sessionGen++;
                 state = STATE_IDLE;
                 applyStateUi();
@@ -554,7 +641,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     }
 
     private void beginListeningSession() {
-        if (!resumed || destroyed) {
+        if (destroyed) {
             return;
         }
         if (!Ui.has(this, Manifest.permission.RECORD_AUDIO)) {
@@ -579,7 +666,11 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
             @Override
             public void run() {
                 pendingRecorderStart = null;
-                if (gen != sessionGen || destroyed || !resumed || state != STATE_LISTENING) {
+                if (gen != sessionGen || destroyed || state != STATE_LISTENING) {
+                    return;
+                }
+                if (!OfflineCommands.isOnline(MainActivity.this) || prefs.getApiKey().isEmpty()) {
+                    startOfflineVoiceForGen(gen);
                     return;
                 }
                 startRecorderForGen(gen);
@@ -589,8 +680,76 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         main.postDelayed(pendingRecorderStart, 90);
     }
 
+    private void startOfflineVoiceForGen(final int gen) {
+        if (gen != sessionGen || destroyed || state != STATE_LISTENING) {
+            return;
+        }
+        offlineVoiceMode = true;
+        offlineSpeech = new OfflineSpeechHelper(this);
+        boolean started = offlineSpeech.start(new OfflineSpeechHelper.Listener() {
+            @Override
+            public void onPartial(String text) {
+            }
+
+            @Override
+            public void onResult(final String text) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (destroyed || gen != sessionGen) {
+                            return;
+                        }
+                        offlineVoiceMode = false;
+                        offlineSpeech = null;
+                        if (text == null || text.trim().isEmpty()) {
+                            state = STATE_IDLE;
+                            applyStateUi();
+                            addEvent("⚠️ چیزی نشنیدم. دوباره امتحان کن.", "error");
+                        } else {
+                            startTurn(text.trim(), gen);
+                        }
+                    }
+                });
+            }
+
+            @Override
+            public void onError(final String message) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (destroyed || gen != sessionGen) {
+                            return;
+                        }
+                        offlineVoiceMode = false;
+                        offlineSpeech = null;
+                        if (state == STATE_LISTENING) {
+                            state = STATE_IDLE;
+                            applyStateUi();
+                        }
+                        addEvent("⚠️ " + message, "error");
+                    }
+                });
+            }
+        });
+        if (!started) {
+            offlineVoiceMode = false;
+            offlineSpeech = null;
+            state = STATE_IDLE;
+            applyStateUi();
+            addEvent("⚠️ تشخیص گفتار آفلاین روی این گوشی در دسترس نیست؛ متن دستور را بنویس یا اینترنت را وصل کن.", "error");
+        }
+    }
+
+    private void cancelOfflineSpeech() {
+        offlineVoiceMode = false;
+        if (offlineSpeech != null) {
+            offlineSpeech.cancel();
+            offlineSpeech = null;
+        }
+    }
+
     private void startRecorderForGen(final int gen) {
-        if (gen != sessionGen || destroyed || !resumed || state != STATE_LISTENING) {
+        if (gen != sessionGen || destroyed || state != STATE_LISTENING) {
             return;
         }
         recorder = new AudioRecorder(this, prefs.isAutoStop(), new AudioRecorder.Listener() {
@@ -702,6 +861,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                 recorder.cancel();
                 recorder = null;
             }
+            cancelOfflineSpeech();
             sessionGen++;
             state = STATE_IDLE;
             applyStateUi();
@@ -732,6 +892,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                 recorder.cancel();
                 recorder = null;
             }
+            cancelOfflineSpeech();
             sessionGen++;
             state = STATE_IDLE;
             applyStateUi();
@@ -749,24 +910,80 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         if (destroyed || gen != sessionGen) {
             return;
         }
+        if (ConversationCommands.isCloseCommand(text)) {
+            closeChatFromCommand();
+            return;
+        }
         removeStreamingBubble();
         Message userMsg = Message.user(text);
         store.insert(userMsg);
         adapter.add(userMsg);
         updateEmptyState();
         scrollToBottom(true);
+        overlayUser = text;
+        overlayAnswer = "";
+        overlayEvent = "";
+        turnStartedAt = System.currentTimeMillis();
         state = STATE_THINKING;
         applyStateUi();
+        AssistantOverlayService.start(this);
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
         io.execute(new Runnable() {
             @Override
             public void run() {
-                runTurn(gen);
+                runTurn(gen, text);
             }
         });
     }
 
-    private void runTurn(final int gen) {
+    private void runTurn(final int gen, final String userText) {
         try {
+            if (userText != null && ConversationCommands.isCloseCommand(userText)) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        closeChatFromCommand();
+                    }
+                });
+                return;
+            }
+            if (userText != null) {
+                boolean online = OfflineCommands.isOnline(getApplicationContext());
+                boolean hasKey = !prefs.getApiKey().isEmpty();
+                if (!online || !hasKey) {
+                    final String local = OfflineCommands.tryHandle(getApplicationContext(), toolExecutor, prefs, userText);
+                    if (local != null) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                finishTurnWithText(gen, local);
+                            }
+                        });
+                        return;
+                    }
+                    if (!online) {
+                        main.post(new Runnable() {
+                            @Override
+                            public void run() {
+                                finishTurnError(gen, "اینترنت قطع است و این دستور را هم نتوانستم آفلاین انجام دهم. دستورهای ساده مثل ساعت، چراغ‌قوه، باز کردن برنامه، زنگ و تایمر آفلاین کار می‌کنند.");
+                            }
+                        });
+                        return;
+                    }
+                }
+            }
+            final int budget = prefs.getTokenBudget();
+            if (budget > 0 && (prefs.getUsageChars() / 4) >= budget) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        finishTurnError(gen, "سقف تقریبی مصرف توکن (" + TextUtil.toPersianDigits(String.valueOf(budget))
+                                + ") پر شده است. برای ادامه، آمار مصرف را در تنظیمات صفر کن یا سقف را بیشتر کن. دستورهای آفلاین همچنان کار می‌کنند.");
+                    }
+                });
+                return;
+            }
             List<Message> history = store.modelHistory(HISTORY_LIMIT);
             JSONArray messages = new JSONArray();
             // System prompt + long-term memories + recent notes (via SystemPrompt.buildFor).
@@ -799,6 +1016,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                                 });
                             }
                         });
+                prefs.addUsage((res.content == null ? 0 : res.content.length()) + 200);
 
                 if (!res.toolCalls.isEmpty()) {
                     main.post(new Runnable() {
@@ -874,6 +1092,17 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                 }
             });
         } catch (final AiClient.ApiException e) {
+            final String local = userText == null ? null
+                    : OfflineCommands.tryHandle(getApplicationContext(), toolExecutor, prefs, userText);
+            if (local != null) {
+                main.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        finishTurnWithText(gen, local);
+                    }
+                });
+                return;
+            }
             main.post(new Runnable() {
                 @Override
                 public void run() {
@@ -931,6 +1160,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
             scrollToBottom(true);
         }
         streamingMsg.content = streamingMsg.content + piece;
+        overlayAnswer = streamingMsg.content;
         if (!streamNotifyScheduled) {
             streamNotifyScheduled = true;
             main.postDelayed(streamNotifyRunnable, 70);
@@ -968,8 +1198,15 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         }
         updateEmptyState();
         scrollToBottom(true);
+        overlayAnswer = text;
+        if (turnStartedAt > 0) {
+            prefs.addResponseTime(System.currentTimeMillis() - turnStartedAt);
+            turnStartedAt = 0L;
+        }
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
 
-        if (prefs.isTtsEnabled() && resumed) {
+        if (prefs.isTtsEnabled()) {
             state = STATE_SPEAKING;
             applyStateUi();
             speakReply(text, gen);
@@ -985,13 +1222,16 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
             return;
         }
         removeStreamingBubble();
+        overlayAnswer = "⚠️ " + message;
+        AssistantOverlayService.notifyMessage(this);
         state = STATE_IDLE;
         applyStateUi();
         addEvent("⚠️ " + message, "error");
+        syncOverlay();
     }
 
     private void speakReply(final String text, final int gen) {
-        if (!resumed || !prefs.isTtsEnabled()) {
+        if (!prefs.isTtsEnabled()) {
             state = STATE_IDLE;
             applyStateUi();
             maybeContinue(gen);
@@ -999,8 +1239,10 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         }
         state = STATE_SPEAKING;
         applyStateUi();
+        String speakLang = prefs.isTranslationMode()
+                ? TtsSpeaker.detectLang(text, prefs.getTtsLang()) : prefs.getTtsLang();
         tts.speak(text, prefs.getBaseUrl(), prefs.getApiKey(), prefs.getTtsModel(),
-                prefs.getTtsVoice(), prefs.getTtsLang(), new TtsSpeaker.Callback() {
+                prefs.getTtsVoice(), speakLang, new TtsSpeaker.Callback() {
                     @Override
                     public void onDone() {
                         if (destroyed || gen != sessionGen) {
@@ -1024,13 +1266,13 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     }
 
     private void maybeContinue(final int gen) {
-        if (!resumed || destroyed || !prefs.isContinuous()) {
+        if (destroyed || !prefs.isContinuous()) {
             return;
         }
         main.postDelayed(new Runnable() {
             @Override
             public void run() {
-                if (destroyed || !resumed || !prefs.isContinuous()) {
+                if (destroyed || !prefs.isContinuous()) {
                     return;
                 }
                 if (gen != sessionGen || state != STATE_IDLE) {
@@ -1068,6 +1310,9 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         adapter.add(ev);
         updateEmptyState();
         scrollToBottom(true);
+        overlayEvent = text;
+        AssistantOverlayService.notifyMessage(this);
+        syncOverlay();
     }
 
     private void confirmNewChat() {
@@ -1095,18 +1340,204 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         dialog.show();
     }
 
-    private void clearChat() {
+    private void cancelActiveSession() {
         sessionGen++;
-        tts.stop();
+        if (tts != null) {
+            tts.stop();
+        }
         if (recorder != null) {
             recorder.cancel();
             recorder = null;
         }
+        cancelOfflineSpeech();
         main.removeCallbacks(streamNotifyRunnable);
         streamNotifyScheduled = false;
         streamingMsg = null;
         state = STATE_IDLE;
         applyStateUi();
+    }
+
+    private void closeChatFromCommand() {
+        cancelActiveSession();
+        AssistantOverlayService.dismissAllAndStop(this);
+        if (prefs != null) {
+            // Do not auto-continue after an explicit close command.
+            try {
+                tts.stop();
+            } catch (Exception ignored) {
+            }
+        }
+        finish();
+    }
+
+    private void createNewChat() {
+        cancelActiveSession();
+        long id = store.createChat(getString(R.string.new_chat_title));
+        if (id > 0) {
+            prefs.setActiveChatId(id);
+        }
+        loadHistory();
+        updateEmptyState();
+        toast(getString(R.string.chats_created));
+    }
+
+    private void openChat(long id) {
+        if (id == prefs.getActiveChatId()) {
+            return;
+        }
+        cancelActiveSession();
+        prefs.setActiveChatId(id);
+        loadHistory();
+        updateEmptyState();
+    }
+
+    private void showChatManagerDialog() {
+        final List<ChatStore.ChatItem> chats = store.listChats();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        int pad = Ui.dp(this, 12);
+        box.setPadding(pad, Ui.dp(this, 4), pad, pad);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(box);
+        long active = prefs.getActiveChatId();
+        for (final ChatStore.ChatItem c : chats) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+
+            TextView title = new TextView(this);
+            String label = (c.id == active ? "● " : "") + (c.pinned ? "📌 " : "") + c.title
+                    + "\n" + (c.messageCount == 0 ? getString(R.string.chats_empty)
+                    : TextUtil.toPersianDigits(String.valueOf(c.messageCount)) + " پیام");
+            title.setText(label);
+            title.setTextColor(c.id == active ? 0xFF9B8CFF : 0xFFF4F6FF);
+            title.setTextSize(15);
+            title.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            title.setLayoutParams(tlp);
+            title.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    openChat(c.id);
+                    if (chatDialog != null) {
+                        chatDialog.dismiss();
+                    }
+                }
+            });
+            row.addView(title);
+
+            TextView pin = new TextView(this);
+            pin.setText(c.pinned ? "📍" : "📌");
+            pin.setTextSize(18);
+            pin.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            pin.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    store.setChatPinned(c.id, !c.pinned);
+                    toast(getString(c.pinned ? R.string.chats_unpinned : R.string.chats_pinned));
+                    refreshChatDialog();
+                }
+            });
+            row.addView(pin);
+
+            TextView rename = new TextView(this);
+            rename.setText("✏️");
+            rename.setTextSize(17);
+            rename.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            rename.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    showRenameChatDialog(c);
+                }
+            });
+            row.addView(rename);
+
+            TextView del = new TextView(this);
+            del.setText("🗑️");
+            del.setTextSize(17);
+            del.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            del.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    confirmDeleteChat(c);
+                }
+            });
+            row.addView(del);
+
+            box.addView(row);
+        }
+        chatDialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.chats_title)
+                .setView(scroll)
+                .setPositiveButton(R.string.chats_new, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        createNewChat();
+                    }
+                })
+                .setNegativeButton(R.string.chats_close, null)
+                .show();
+        FontHelper.apply(chatDialog.getWindow().getDecorView());
+    }
+
+    private AlertDialog chatDialog;
+
+    private void refreshChatDialog() {
+        if (chatDialog != null) {
+            try {
+                chatDialog.dismiss();
+            } catch (Exception ignored) {
+            }
+            chatDialog = null;
+        }
+        showChatManagerDialog();
+    }
+
+    private void showRenameChatDialog(final ChatStore.ChatItem c) {
+        final EditText input = new EditText(this);
+        input.setText(c.title);
+        input.setSingleLine(true);
+        input.setPadding(Ui.dp(this, 16), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.chats_rename)
+                .setView(input)
+                .setPositiveButton(R.string.settings_save, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        store.renameChat(c.id, input.getText().toString().trim());
+                        refreshChatDialog();
+                    }
+                })
+                .setNegativeButton(R.string.chats_close, null)
+                .show();
+    }
+
+    private void confirmDeleteChat(final ChatStore.ChatItem c) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.chats_delete_title)
+                .setMessage(getString(R.string.chats_delete_confirm, c.title))
+                .setPositiveButton(R.string.chats_delete_yes, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        boolean wasActive = prefs.getActiveChatId() == c.id;
+                        store.deleteChat(c.id);
+                        if (wasActive) {
+                            cancelActiveSession();
+                            store.ensureActiveChat();
+                            loadHistory();
+                            updateEmptyState();
+                        }
+                        refreshChatDialog();
+                    }
+                })
+                .setNegativeButton(R.string.chats_delete_no, null)
+                .show();
+    }
+
+    private void clearChat() {
+        cancelActiveSession();
         store.clear();
         adapter.clear();
         updateEmptyState();

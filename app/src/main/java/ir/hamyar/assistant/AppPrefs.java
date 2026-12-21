@@ -56,6 +56,37 @@ public final class AppPrefs {
     private static final String K_WAKE_WORD = "wake_word";
     private static final String K_WAKE_MODEL_WORD = "wake_model_word";
     private static final String K_MIGRATION_V15 = "migration_v15_autonomy";
+    private static final String K_BACKGROUND_ASSISTANT = "background_assistant";
+    private static final String K_AUTONOMY_MODE = "autonomy_mode";
+    private static final String K_RESPONSE_STYLE = "response_style";
+    private static final String K_DRIVING_MODE = "driving_mode";
+    private static final String K_GUEST_MODE = "guest_mode";
+    private static final String K_TRANSLATION_MODE = "translation_mode";
+    private static final String K_PROACTIVE_ALERTS = "proactive_alerts";
+    private static final String K_AUTO_REPLY_DRIVING = "auto_reply_driving";
+    private static final String K_BIG_FONT = "big_font";
+    private static final String K_TOKEN_BUDGET = "token_budget";
+    private static final String K_ACTIVE_VOICE_NAME = "active_voice_name";
+    private static final String K_ACTIVE_VOICE_ROLE = "active_voice_role";
+    private static final String K_VOICE_PIN = "voice_pin";
+    private static final String K_HA_URL = "ha_url";
+    private static final String K_HA_TOKEN = "ha_token";
+    private static final String K_PRIVATE_MODE = "private_mode";
+    private static final String K_LIGHT_THEME = "light_theme";
+    private static final String K_APP_LOCK_PIN = "app_lock_pin";
+    private static final String K_ACTIVE_CHAT_ID = "active_chat_id";
+    private static final String K_WAKE_LOW_POWER = "wake_low_power";
+    private static final String K_WAKE_LISTEN_SECONDS = "wake_listen_seconds";
+    private static final String K_WAKE_TRIGGERS = "wake_triggers";
+    private static final String K_RESPONSE_TOTAL_MS = "response_total_ms";
+    private static final String K_RESPONSE_COUNT = "response_count";
+    private static final String K_AUTO_BACKUP_ENABLED = "auto_backup_enabled";
+    private static final String K_AUTO_BACKUP_HOUR = "auto_backup_hour";
+    private static final String K_AUTO_BACKUP_MINUTE = "auto_backup_minute";
+    private static final String K_LAST_BACKUP_AT = "last_backup_at";
+    private static final String K_LAST_BACKUP_PATH = "last_backup_path";
+    private static final String K_USAGE_REQUESTS = "usage_requests";
+    private static final String K_USAGE_CHARS = "usage_chars";
     private static final String K_MORNING_ENABLED = "morning_enabled";
     private static final String K_MORNING_HOUR = "morning_hour";
     private static final String K_MORNING_MINUTE = "morning_minute";
@@ -79,6 +110,14 @@ public final class AppPrefs {
                     .putBoolean(K_MIGRATION_V15, true)
                     .apply();
         }
+        // v1.8: migrate an existing plaintext API key to Android Keystore encryption.
+        try {
+            String rawKey = sp.getString(K_API_KEY, "");
+            if (rawKey != null && !rawKey.isEmpty() && !CryptoHelper.isEncrypted(rawKey)) {
+                sp.edit().putString(K_API_KEY, CryptoHelper.encrypt(rawKey)).apply();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public static synchronized AppPrefs get(Context context) {
@@ -97,11 +136,11 @@ public final class AppPrefs {
     }
 
     public String getApiKey() {
-        return sp.getString(K_API_KEY, "").trim();
+        return CryptoHelper.decrypt(sp.getString(K_API_KEY, "")).trim();
     }
 
     public void setApiKey(String v) {
-        sp.edit().putString(K_API_KEY, v == null ? "" : v.trim()).apply();
+        sp.edit().putString(K_API_KEY, CryptoHelper.encrypt(v == null ? "" : v.trim())).apply();
     }
 
     public String getChatModel() {
@@ -332,6 +371,288 @@ public final class AppPrefs {
             w = DEFAULT_WAKE_WORD;
         }
         sp.edit().putString(K_WAKE_MODEL_WORD, w).apply();
+    }
+
+    // ---- Autonomy, background work, style & usage ----
+
+    /** Keep working (and show the overlay border/dialog) when another app is opened. */
+    public boolean isBackgroundAssistantEnabled() {
+        return sp.getBoolean(K_BACKGROUND_ASSISTANT, true);
+    }
+
+    public void setBackgroundAssistantEnabled(boolean v) {
+        sp.edit().putBoolean(K_BACKGROUND_ASSISTANT, v).apply();
+    }
+
+    /** Act first and ask as little as possible. */
+    public boolean isAutonomyMode() {
+        return sp.getBoolean(K_AUTONOMY_MODE, true);
+    }
+
+    public void setAutonomyMode(boolean v) {
+        sp.edit().putBoolean(K_AUTONOMY_MODE, v).apply();
+    }
+
+    /** "casual" (default), "formal" or "short". */
+    public String getResponseStyle() {
+        String v = sp.getString(K_RESPONSE_STYLE, "casual");
+        if (!"formal".equals(v) && !"short".equals(v)) {
+            return "casual";
+        }
+        return v;
+    }
+
+    public void setResponseStyle(String v) {
+        if (!"casual".equals(v) && !"formal".equals(v) && !"short".equals(v)) {
+            v = "casual";
+        }
+        sp.edit().putString(K_RESPONSE_STYLE, v).apply();
+    }
+
+    public boolean isDrivingMode() {
+        return sp.getBoolean(K_DRIVING_MODE, false);
+    }
+
+    public void setDrivingMode(boolean v) {
+        sp.edit().putBoolean(K_DRIVING_MODE, v).apply();
+    }
+
+    /** Blocks calls, SMS, memory wipe and sensitive settings changes. */
+    public boolean isGuestMode() {
+        return sp.getBoolean(K_GUEST_MODE, false);
+    }
+
+    public void setGuestMode(boolean v) {
+        sp.edit().putBoolean(K_GUEST_MODE, v).apply();
+    }
+
+    /** Live conversation translation mode (Persian <-> English). */
+    public boolean isTranslationMode() {
+        return sp.getBoolean(K_TRANSLATION_MODE, false);
+    }
+
+    public void setTranslationMode(boolean v) {
+        sp.edit().putBoolean(K_TRANSLATION_MODE, v).apply();
+    }
+
+    /** Speak a short summary when an important notification arrives. */
+    public boolean isProactiveAlerts() {
+        return sp.getBoolean(K_PROACTIVE_ALERTS, false);
+    }
+
+    public void setProactiveAlerts(boolean v) {
+        sp.edit().putBoolean(K_PROACTIVE_ALERTS, v).apply();
+    }
+
+    /** Auto-reply to messages while driving mode is on. */
+    public boolean isAutoReplyDriving() {
+        return sp.getBoolean(K_AUTO_REPLY_DRIVING, false);
+    }
+
+    public void setAutoReplyDriving(boolean v) {
+        sp.edit().putBoolean(K_AUTO_REPLY_DRIVING, v).apply();
+    }
+
+    public boolean isBigFont() {
+        return sp.getBoolean(K_BIG_FONT, false);
+    }
+
+    public void setBigFont(boolean v) {
+        sp.edit().putBoolean(K_BIG_FONT, v).apply();
+    }
+
+    /** Approximate token budget; 0 means unlimited. */
+    public int getTokenBudget() {
+        return Math.max(0, sp.getInt(K_TOKEN_BUDGET, 0));
+    }
+
+    public void setTokenBudget(int v) {
+        sp.edit().putInt(K_TOKEN_BUDGET, Math.max(0, v)).apply();
+    }
+
+    /** Name/role of the voice profile that last woke the assistant. */
+    public String getActiveVoiceName() {
+        return sp.getString(K_ACTIVE_VOICE_NAME, "");
+    }
+
+    public String getActiveVoiceRole() {
+        String r = sp.getString(K_ACTIVE_VOICE_ROLE, "owner");
+        return r == null || r.isEmpty() ? "owner" : r;
+    }
+
+    public void setActiveVoiceProfile(String name, String role) {
+        sp.edit()
+                .putString(K_ACTIVE_VOICE_NAME, name == null ? "" : name)
+                .putString(K_ACTIVE_VOICE_ROLE, role == null || role.isEmpty() ? "owner" : role)
+                .apply();
+    }
+
+    /** Optional voice PIN required before sensitive tools; empty means disabled. */
+    public String getVoicePin() {
+        String v = sp.getString(K_VOICE_PIN, "");
+        return v == null ? "" : v.trim();
+    }
+
+    public void setVoicePin(String v) {
+        sp.edit().putString(K_VOICE_PIN, v == null ? "" : v.trim()).apply();
+    }
+
+    public String getHomeAssistantUrl() {
+        return sp.getString(K_HA_URL, "").trim();
+    }
+
+    public void setHomeAssistantUrl(String v) {
+        sp.edit().putString(K_HA_URL, v == null ? "" : v.trim()).apply();
+    }
+
+    public String getHomeAssistantToken() {
+        return CryptoHelper.decrypt(sp.getString(K_HA_TOKEN, "")).trim();
+    }
+
+    public void setHomeAssistantToken(String v) {
+        sp.edit().putString(K_HA_TOKEN, CryptoHelper.encrypt(v == null ? "" : v.trim())).apply();
+    }
+
+    /** Blocks notifications/SMS/call log/clipboard tools and asks the model not to touch private data. */
+    public boolean isPrivateMode() {
+        return sp.getBoolean(K_PRIVATE_MODE, false);
+    }
+
+    public void setPrivateMode(boolean v) {
+        sp.edit().putBoolean(K_PRIVATE_MODE, v).apply();
+    }
+
+    public boolean isLightTheme() {
+        return sp.getBoolean(K_LIGHT_THEME, false);
+    }
+
+    public void setLightTheme(boolean v) {
+        sp.edit().putBoolean(K_LIGHT_THEME, v).apply();
+    }
+
+    /** App lock PIN (empty = disabled). Stored encrypted with Keystore. */
+    public String getAppLockPin() {
+        return CryptoHelper.decrypt(sp.getString(K_APP_LOCK_PIN, "")).trim();
+    }
+
+    public void setAppLockPin(String v) {
+        String pin = v == null ? "" : v.trim();
+        sp.edit().putString(K_APP_LOCK_PIN, pin.isEmpty() ? "" : CryptoHelper.encrypt(pin)).apply();
+    }
+
+    public boolean isAppLockEnabled() {
+        return !getAppLockPin().isEmpty();
+    }
+
+    public long getActiveChatId() {
+        return sp.getLong(K_ACTIVE_CHAT_ID, 1L);
+    }
+
+    public void setActiveChatId(long id) {
+        sp.edit().putLong(K_ACTIVE_CHAT_ID, Math.max(1L, id)).apply();
+    }
+
+    public boolean isWakeLowPower() {
+        return sp.getBoolean(K_WAKE_LOW_POWER, false);
+    }
+
+    public void setWakeLowPower(boolean v) {
+        sp.edit().putBoolean(K_WAKE_LOW_POWER, v).apply();
+    }
+
+    public long getWakeListenSeconds() {
+        return sp.getLong(K_WAKE_LISTEN_SECONDS, 0L);
+    }
+
+    public void addWakeListenSeconds(long sec) {
+        if (sec <= 0) {
+            return;
+        }
+        sp.edit().putLong(K_WAKE_LISTEN_SECONDS, getWakeListenSeconds() + sec).apply();
+    }
+
+    public int getWakeTriggers() {
+        return sp.getInt(K_WAKE_TRIGGERS, 0);
+    }
+
+    public void incrementWakeTriggers() {
+        sp.edit().putInt(K_WAKE_TRIGGERS, getWakeTriggers() + 1).apply();
+    }
+
+    public void addResponseTime(long ms) {
+        if (ms <= 0) {
+            return;
+        }
+        sp.edit()
+                .putLong(K_RESPONSE_TOTAL_MS, sp.getLong(K_RESPONSE_TOTAL_MS, 0L) + ms)
+                .putInt(K_RESPONSE_COUNT, sp.getInt(K_RESPONSE_COUNT, 0) + 1)
+                .apply();
+    }
+
+    public long getAverageResponseMs() {
+        int count = sp.getInt(K_RESPONSE_COUNT, 0);
+        if (count <= 0) {
+            return 0L;
+        }
+        return sp.getLong(K_RESPONSE_TOTAL_MS, 0L) / count;
+    }
+
+    public boolean isAutoBackupEnabled() {
+        return sp.getBoolean(K_AUTO_BACKUP_ENABLED, false);
+    }
+
+    public void setAutoBackupEnabled(boolean v) {
+        sp.edit().putBoolean(K_AUTO_BACKUP_ENABLED, v).apply();
+    }
+
+    public int getAutoBackupHour() {
+        return Math.max(0, Math.min(23, sp.getInt(K_AUTO_BACKUP_HOUR, 3)));
+    }
+
+    public void setAutoBackupHour(int v) {
+        sp.edit().putInt(K_AUTO_BACKUP_HOUR, Math.max(0, Math.min(23, v))).apply();
+    }
+
+    public int getAutoBackupMinute() {
+        return Math.max(0, Math.min(59, sp.getInt(K_AUTO_BACKUP_MINUTE, 0)));
+    }
+
+    public void setAutoBackupMinute(int v) {
+        sp.edit().putInt(K_AUTO_BACKUP_MINUTE, Math.max(0, Math.min(59, v))).apply();
+    }
+
+    public long getLastBackupAt() {
+        return sp.getLong(K_LAST_BACKUP_AT, 0L);
+    }
+
+    public String getLastBackupPath() {
+        return sp.getString(K_LAST_BACKUP_PATH, "");
+    }
+
+    public void setLastBackup(long when, String path) {
+        sp.edit()
+                .putLong(K_LAST_BACKUP_AT, when)
+                .putString(K_LAST_BACKUP_PATH, path == null ? "" : path)
+                .apply();
+    }
+
+    public int getUsageRequests() {
+        return sp.getInt(K_USAGE_REQUESTS, 0);
+    }
+
+    public long getUsageChars() {
+        return sp.getLong(K_USAGE_CHARS, 0L);
+    }
+
+    public void addUsage(int chars) {
+        sp.edit()
+                .putInt(K_USAGE_REQUESTS, getUsageRequests() + 1)
+                .putLong(K_USAGE_CHARS, getUsageChars() + Math.max(0, chars))
+                .apply();
+    }
+
+    public void resetUsage() {
+        sp.edit().putInt(K_USAGE_REQUESTS, 0).putLong(K_USAGE_CHARS, 0L).apply();
     }
 
     // ---- Morning briefing routine ----

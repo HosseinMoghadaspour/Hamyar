@@ -510,11 +510,49 @@
                     android:textSize="13sp" />
 
                 <TextView
+                    android:id="@+id/wakeStats"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="12sp" />
+
+                <TextView
                     android:id="@+id/openVoiceSetupBtn"
                     style="@style/ButtonGhost"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/wake_open_voice_setup" />
+
+                <TextView
+                    android:id="@+id/profilesStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/addFamilyVoiceBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/voice_add_family_btn" />
+
+                <TextView
+                    android:id="@+id/addChildVoiceBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/voice_add_child_btn" />
+
+                <TextView
+                    android:id="@+id/clearProfilesBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/voice_clear_profiles_btn" />
 
                 <Switch
                     android:id="@+id/wakeOwnerOnly"
@@ -581,6 +619,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
             />
+
+                <Switch
+                    android:id="@+id/wakeLowPower"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_wake_low_power" />
 
                 <TextView
                     android:id="@+id/batteryOptStatus"
@@ -691,6 +736,220 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_memory_help" />
+
+                <TextView
+                    android:id="@+id/clearMemoryBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_clear_memory" />
+            </LinearLayout>
+
+            <!-- ================= Personality / modes card ================= -->
+            <LinearLayout style="@style/Card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp">
+
+                <TextView
+                    style="@style/CardTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_section_personality" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_style_label" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/styleCasual"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip_selected"
+                        android:gravity="center"
+                        android:paddingLeft="10dp"
+                        android:paddingTop="9dp"
+                        android:paddingRight="10dp"
+                        android:paddingBottom="9dp"
+                        android:text="@string/style_casual"
+                        android:textColor="@color/hamyar_white"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/styleFormal"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip"
+                        android:gravity="center"
+                        android:paddingLeft="10dp"
+                        android:paddingTop="9dp"
+                        android:paddingRight="10dp"
+                        android:paddingBottom="9dp"
+                        android:text="@string/style_formal"
+                        android:textColor="#DCE4FF"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/styleShort"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_chip"
+                        android:gravity="center"
+                        android:paddingLeft="10dp"
+                        android:paddingTop="9dp"
+                        android:paddingRight="10dp"
+                        android:paddingBottom="9dp"
+                        android:text="@string/style_short"
+                        android:textColor="#DCE4FF"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Switch
+                    android:id="@+id/autonomyMode"
+                    style="@style/SwitchRow"
+                    android:layout_marginTop="6dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_autonomy_mode" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_autonomy_help" />
+
+                <Switch
+                    android:id="@+id/backgroundAssistant"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_background_assistant" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_background_help" />
+
+                <Switch
+                    android:id="@+id/drivingMode"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_driving_mode" />
+
+                <Switch
+                    android:id="@+id/guestMode"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_guest_mode" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_guest_help" />
+
+                <Switch
+                    android:id="@+id/translationMode"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_translation_mode" />
+
+                <Switch
+                    android:id="@+id/privateMode"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_private_mode" />
+
+                <Switch
+                    android:id="@+id/proactiveAlerts"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_proactive_alerts" />
+
+                <Switch
+                    android:id="@+id/autoReplyDriving"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_auto_reply_driving" />
+
+                <Switch
+                    android:id="@+id/bigFont"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_big_font" />
+
+                <Switch
+                    android:id="@+id/lightTheme"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_light_theme" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_voice_pin_label" />
+
+                <EditText
+                    android:id="@+id/voicePin"
+                    style="@style/Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/settings_voice_pin_hint"
+                    android:inputType="text" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_voice_pin_help" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_app_lock_label" />
+
+                <EditText
+                    android:id="@+id/appLockPin"
+                    style="@style/Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/settings_app_lock_hint"
+                    android:inputType="numberPassword" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_app_lock_help" />
             </LinearLayout>
 
             <!-- ================= Access card ================= -->
@@ -760,6 +1019,13 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/settings_grant_permissions" />
+
+                <TextView
+                    android:id="@+id/openWizardBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_open_wizard" />
 
                 <TextView
                     android:id="@+id/openAppSettingsBtn"
@@ -889,6 +1155,128 @@
                     android:text="@string/settings_overlay_grant" />
 
                 <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/settings_screen_capture_label"
+                    android:textColor="@color/hamyar_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/screenCaptureStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/screenCaptureBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_screen_capture_enable" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="14dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="#22304D" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_system_access_title"
+                    android:textColor="@color/hamyar_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/settings_system_access_help" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/settings_device_admin"
+                    android:textColor="@color/hamyar_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/deviceAdminStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/deviceAdminBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_enable_device_admin" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/settings_write_settings"
+                    android:textColor="@color/hamyar_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/writeSettingsStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/writeSettingsBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_enable_write_settings" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/settings_dnd_access"
+                    android:textColor="@color/hamyar_text"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/dndAccessStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/dndAccessBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_enable_dnd_access" />
+
+                <TextView
                     style="@style/Help"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -916,6 +1304,128 @@
                     android:text="@string/settings_about"
                     android:textColor="@color/hamyar_muted"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/usageStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_ha_url_label" />
+
+                <EditText
+                    android:id="@+id/haUrl"
+                    style="@style/Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/settings_ha_url_hint"
+                    android:inputType="textUri" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_ha_token_label" />
+
+                <EditText
+                    android:id="@+id/haToken"
+                    style="@style/Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/settings_ha_token_hint"
+                    android:inputType="textPassword" />
+
+                <TextView
+                    style="@style/Label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_token_budget_label" />
+
+                <EditText
+                    android:id="@+id/tokenBudget"
+                    style="@style/Input"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/settings_token_budget_hint"
+                    android:inputType="number" />
+
+                <TextView
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="0dp"
+                    android:text="@string/settings_token_budget_help" />
+
+                <TextView
+                    android:id="@+id/exportChatBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_export_chat" />
+
+                <TextView
+                    android:id="@+id/backupBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_backup" />
+
+                <TextView
+                    android:id="@+id/restoreBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_restore" />
+
+                <TextView
+                    android:id="@+id/saveBackupBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_save_backup_file" />
+
+                <Switch
+                    android:id="@+id/autoBackupEnabled"
+                    style="@style/SwitchRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_auto_backup_enable" />
+
+                <TextView
+                    android:id="@+id/autoBackupTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_input"
+                    android:paddingLeft="16dp"
+                    android:paddingTop="11dp"
+                    android:paddingRight="16dp"
+                    android:paddingBottom="11dp"
+                    android:text="@string/auto_backup_time_value"
+                    android:textColor="@color/hamyar_text"
+                    android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/backupStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="2dp"
+                    android:textColor="@color/hamyar_muted"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/resetUsageBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_reset_usage" />
             </LinearLayout>
 
             <TextView

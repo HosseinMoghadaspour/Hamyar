@@ -113,6 +113,7 @@ public class ChatAdapter extends BaseAdapter {
             }
             v = inflater.inflate(layout, parent, false);
             FontHelper.apply(v);
+            Ui.applyTheme(v);
             h = new Holder();
             h.text = (TextView) v.findViewById(R.id.msgText);
             h.time = (TextView) v.findViewById(R.id.msgTime);
@@ -124,9 +125,9 @@ public class ChatAdapter extends BaseAdapter {
         if (type == TYPE_EVENT) {
             h.text.setText(m.content);
             if ("error".equals(m.kind)) {
-                h.text.setTextColor(0xFFFF9AA2);
+                h.text.setTextColor(Ui.themedColor(context, 0xFFFF9AA2));
             } else {
-                h.text.setTextColor(0xFF94A3C4);
+                h.text.setTextColor(Ui.themedColor(context, 0xFF94A3C4));
             }
             return v;
         }

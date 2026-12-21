@@ -25,6 +25,12 @@ public class BootReceiver extends BroadcastReceiver {
             }
             // Re-arm the daily morning briefing after reboot / app update.
             MorningRoutine.reschedule(context);
+            // Restart user-defined routines (time / battery / Wi-Fi triggers).
+            RoutineService.startIfNeeded(context);
+            // Re-arm pending alarms/timers and location reminders.
+            AlarmScheduler.rescheduleAll(context);
+            LocationReminderManager.registerAll(context);
+            BackupScheduler.reschedule(context);
         } catch (Exception ignored) {
         }
     }

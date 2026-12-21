@@ -9,6 +9,7 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
@@ -49,10 +50,16 @@ public class WakeWordService extends Service {
     private PowerManager.WakeLock wakeLock;
     private ToneGenerator tone;
     private Vibrator vibrator;
-    private WakeModel model;
+    private List<ModelEntry> models;
     private long loadedStamp = -1L;
     private int loadedVersion = -1;
     private long startedAtElapsed = 0L;
+
+    private static class ModelEntry {
+        String name;
+        String role;
+        WakeModel model;
+    }
 
     public static boolean isRunning() {
         return active;
@@ -190,11 +197,24 @@ public class WakeWordService extends Service {
         final AppPrefs prefs = AppPrefs.get(getApplicationContext());
         final SpeechSegmenter segmenter = new SpeechSegmenter();
         final short[] buf = new short[320]; // 20 ms chunks => fast mic hand-off to the UI
+        long lastStatsAt = SystemClock.elapsedRealtime();
         while (running) {
             try {
                 if (!prefs.isWakeEnabled() || !Ui.has(this, Manifest.permission.RECORD_AUDIO)) {
                     stopSelf();
                     break;
+                }
+                long statsNow = SystemClock.elapsedRealtime();
+                if (statsNow - lastStatsAt >= 60000L) {
+                    prefs.addWakeListenSeconds((statsNow - lastStatsAt) / 1000L);
+                    lastStatsAt = statsNow;
+                }
+                if (prefs.isWakeLowPower() && !isCharging() && !SystemControls.isScreenInteractive(this)
+                        && batteryPercent() <= 20) {
+                    releaseRecorder();
+                    segmenter.reset();
+                    sleepQuietly(3000);
+                    continue;
                 }
                 boolean paused = uiActive || isCallActive()
                         || (System.currentTimeMillis() - triggeredAt) < 4500L;
@@ -205,13 +225,13 @@ public class WakeWordService extends Service {
                     continue;
                 }
 
-                // Reload the model if it was updated/replaced on disk.
+                // Reload the models if they were updated/replaced on disk or a profile was added.
                 long stamp = WakeModelStore.lastModified(getApplicationContext());
                 int version = prefs.getWakeModelVersion();
-                if (model == null || stamp != loadedStamp || version != loadedVersion) {
-                    WakeModel loaded = WakeModelStore.load(getApplicationContext());
-                    if (loaded != null) {
-                        model = loaded;
+                if (models == null || stamp != loadedStamp || version != loadedVersion) {
+                    List<ModelEntry> loaded = loadAllModels(prefs);
+                    if (!loaded.isEmpty()) {
+                        models = loaded;
                         loadedStamp = stamp;
                         loadedVersion = version;
                         segmenter.reset();
@@ -262,19 +282,24 @@ public class WakeWordService extends Service {
                     if (!running || uiActive || !prefs.isWakeEnabled()) {
                         break;
                     }
-                    WakeModel m = model;
-                    if (m == null) {
+                    List<ModelEntry> current = models;
+                    if (current == null || current.isEmpty()) {
                         break;
                     }
-                    WakeDetector.Result res = WakeDetector.evaluate(m, seg,
-                            prefs.getWakeSensitivity(),
-                            prefs.getSpeakerThreshold(),
-                            prefs.isWakeOwnerOnly());
-                    if (res.accepted) {
-                        handleWake(prefs);
-                        releaseRecorder();
-                        segmenter.reset();
-                        break;
+                    for (ModelEntry entry : current) {
+                        if (entry.model == null) {
+                            continue;
+                        }
+                        WakeDetector.Result res = WakeDetector.evaluate(entry.model, seg,
+                                prefs.getWakeSensitivity(),
+                                prefs.getSpeakerThreshold(),
+                                prefs.isWakeOwnerOnly());
+                        if (res.accepted) {
+                            handleWake(prefs, entry);
+                            releaseRecorder();
+                            segmenter.reset();
+                            break;
+                        }
                     }
                 }
             } catch (Throwable t) {
@@ -283,6 +308,37 @@ public class WakeWordService extends Service {
             }
         }
         releaseRecorder();
+    }
+
+    private boolean isCharging() {
+        try {
+            Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery == null) {
+                return false;
+            }
+            int status = battery.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1);
+            return status == android.os.BatteryManager.BATTERY_STATUS_CHARGING
+                    || status == android.os.BatteryManager.BATTERY_STATUS_FULL;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private int batteryPercent() {
+        try {
+            Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (battery == null) {
+                return 100;
+            }
+            int level = battery.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1);
+            int scale = battery.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100);
+            if (level < 0 || scale <= 0) {
+                return 100;
+            }
+            return Math.round(level * 100f / scale);
+        } catch (Exception e) {
+            return 100;
+        }
     }
 
     private boolean isCallActive() {
@@ -300,12 +356,53 @@ public class WakeWordService extends Service {
         }
     }
 
-    private void handleWake(final AppPrefs prefs) {
+    private List<ModelEntry> loadAllModels(AppPrefs prefs) {
+        List<ModelEntry> out = new java.util.ArrayList<>();
+        try {
+            WakeModel owner = WakeModelStore.load(getApplicationContext());
+            if (owner != null) {
+                ModelEntry e = new ModelEntry();
+                e.name = "مالک";
+                e.role = "owner";
+                e.model = owner;
+                out.add(e);
+            }
+            String currentWord = prefs.getWakeWord();
+            for (VoiceProfileStore.Profile p : VoiceProfileStore.list(getApplicationContext())) {
+                if (!p.wakeWord.isEmpty() && !p.wakeWord.equals(currentWord)) {
+                    continue;
+                }
+                WakeModel m = WakeModelStore.loadNamed(getApplicationContext(), p.file);
+                if (m == null) {
+                    continue;
+                }
+                ModelEntry e = new ModelEntry();
+                e.name = p.name;
+                e.role = "child".equals(p.role) ? "child" : "family";
+                e.model = m;
+                out.add(e);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private void handleWake(final AppPrefs prefs, final ModelEntry entry) {
         triggeredAt = System.currentTimeMillis();
+        try {
+            prefs.incrementWakeTriggers();
+        } catch (Exception ignored) {
+        }
         final boolean cue = prefs.isWakeCueEnabled();
+        final String profileName = entry == null ? "مالک" : entry.name;
+        final String profileRole = entry == null ? "owner" : entry.role;
         main.post(new Runnable() {
             @Override
             public void run() {
+                try {
+                    AppPrefs.get(WakeWordService.this).setActiveVoiceProfile(profileName, profileRole);
+                } catch (Exception ignored) {
+                }
                 if (cue) {
                     try {
                         if (tone != null) {
