@@ -161,6 +161,87 @@ public class ToolExecutor {
         }
     }
 
+    private static JSONObject redactSensitiveArgs(JSONObject source) {
+        try {
+            JSONObject safe = new JSONObject(source == null ? "{}" : source.toString());
+            redactJsonObject(safe);
+            return safe;
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private static String redactSensitiveResult(String source) {
+        if (source == null || source.isEmpty()) {
+            return "";
+        }
+        try {
+            JSONObject safe = new JSONObject(source);
+            redactJsonObject(safe);
+            return safe.toString();
+        } catch (Exception ignored) {
+            return TextUtil.truncate(source, 500);
+        }
+    }
+
+    private static void redactJsonObject(JSONObject object) throws Exception {
+        List<String> keys = new ArrayList<>();
+        java.util.Iterator<String> iterator = object.keys();
+        while (iterator.hasNext()) {
+            keys.add(iterator.next());
+        }
+        for (String key : keys) {
+            if (isSensitiveLogKey(key)) {
+                object.put(key, "[REDACTED]");
+                continue;
+            }
+            Object value = object.opt(key);
+            if (value instanceof JSONObject) {
+                redactJsonObject((JSONObject) value);
+            } else if (value instanceof JSONArray) {
+                redactJsonArray((JSONArray) value);
+            } else if (value instanceof String && "url".equalsIgnoreCase(key)) {
+                object.put(key, redactUrlSecrets((String) value));
+            }
+        }
+    }
+
+    private static void redactJsonArray(JSONArray array) throws Exception {
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (value instanceof JSONObject) {
+                redactJsonObject((JSONObject) value);
+            } else if (value instanceof JSONArray) {
+                redactJsonArray((JSONArray) value);
+            }
+        }
+    }
+
+    private static boolean isSensitiveLogKey(String key) {
+        String normalized = key == null ? "" : key.toLowerCase(Locale.ROOT).replace("-", "_");
+        return normalized.equals("headers")
+                || normalized.equals("authorization")
+                || normalized.equals("voice_pin")
+                || normalized.equals("pin")
+                || normalized.equals("api_key")
+                || normalized.equals("apikey")
+                || normalized.equals("access_token")
+                || normalized.equals("refresh_token")
+                || normalized.equals("token")
+                || normalized.equals("password")
+                || normalized.equals("secret")
+                || normalized.equals("cookie")
+                || normalized.endsWith("_secret")
+                || normalized.endsWith("_password");
+    }
+
+    private static String redactUrlSecrets(String url) {
+        if (url == null || url.isEmpty()) {
+            return url == null ? "" : url;
+        }
+        return url.replaceAll("(?i)(api[_-]?key|access[_-]?token|token|secret|password)=([^&]+)", "$1=[REDACTED]");
+    }
+
     public String execute(String name, JSONObject args) {
         if (args == null) {
             args = new JSONObject();
@@ -180,7 +261,7 @@ public class ToolExecutor {
                 }
             } catch (Exception ignored) {
             }
-            notesStore.addAction(name, args.toString(), success, result);
+            notesStore.addAction(name, redactSensitiveArgs(args).toString(), success, redactSensitiveResult(result));
         } catch (Exception ignored) {
         }
         return result;
