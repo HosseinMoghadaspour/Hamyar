@@ -168,7 +168,7 @@ public class PermissionWizardActivity extends Activity {
                 });
 
         // 9) Default assistant
-        addRow(getString(R.string.wizard_assistant), false,
+        addRow(getString(R.string.wizard_assistant), Ui.isDefaultAssistant(this),
                 getString(R.string.wizard_assistant_on), getString(R.string.wizard_assistant_off),
                 getString(R.string.wizard_open), new View.OnClickListener() {
                     @Override
