@@ -30,7 +30,11 @@ public final class CryptoHelper {
         return value != null && value.startsWith(PREFIX);
     }
 
-    public static String encrypt(String plain) {
+    /**
+     * Strict encryption for credentials: never returns plaintext on failure.
+     * Callers must handle the exception and must not persist the original secret.
+     */
+    public static String encryptStrict(String plain) {
         if (plain == null || plain.isEmpty()) {
             return "";
         }
@@ -45,8 +49,20 @@ public final class CryptoHelper {
             byte[] ct = cipher.doFinal(plain.getBytes("UTF-8"));
             return PREFIX + Base64.encodeToString(iv, Base64.NO_WRAP)
                     + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
+        } catch (Exception e) {
+            throw new IllegalStateException("Android Keystore encryption failed", e);
+        }
+    }
+
+    /**
+     * Best-effort encryption retained for legacy local chat data. Credentials must use
+     * encryptStrict() and must never rely on this fallback behavior.
+     */
+    public static String encrypt(String plain) {
+        try {
+            return encryptStrict(plain);
         } catch (Throwable t) {
-            return plain;
+            return plain == null ? "" : plain;
         }
     }
 
