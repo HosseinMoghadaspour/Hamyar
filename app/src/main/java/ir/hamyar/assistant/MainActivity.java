@@ -49,7 +49,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
     private static final int STATE_THINKING = 3;
     private static final int STATE_SPEAKING = 4;
 
-    private static final int MAX_TOOL_ROUNDS = 80;
+    private static final int MAX_TOOL_ROUNDS = 30;
     private static final int HISTORY_LIMIT = 30;
     private static final int HISTORY_CONTENT_LIMIT = 6000;
     private static final int NOTES_IN_PROMPT = 8;
