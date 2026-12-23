@@ -2,6 +2,8 @@ package ir.hamyar.assistant;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.role.RoleManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -384,6 +386,32 @@ public final class Ui {
     public static void openAppDetails(Context c) {
         startSafely(c, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + c.getPackageName())), new Intent(Settings.ACTION_SETTINGS));
+    }
+
+    /** Returns whether Hamyar is selected as the system's assistant. */
+    public static boolean isDefaultAssistant(Context c) {
+        if (c == null) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                RoleManager roles = (RoleManager) c.getSystemService(Context.ROLE_SERVICE);
+                if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                    return roles.isRoleHeld(RoleManager.ROLE_ASSISTANT);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            String component = Settings.Secure.getString(c.getContentResolver(), "assistant");
+            if (component == null || component.trim().isEmpty()) {
+                component = Settings.Secure.getString(c.getContentResolver(), "voice_interaction_service");
+            }
+            ComponentName selected = ComponentName.unflattenFromString(component);
+            return selected != null && c.getPackageName().equals(selected.getPackageName());
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     public static void openDefaultAssistantSettings(Context c) {
