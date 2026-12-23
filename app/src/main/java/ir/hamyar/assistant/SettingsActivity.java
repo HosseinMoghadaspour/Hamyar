@@ -1252,6 +1252,10 @@ public class SettingsActivity extends Activity {
             toast("رمزگذاری امن کلید API ممکن نشد. تنظیمات Keystore گوشی را بررسی کن و دوباره تلاش کن.");
             return;
         }
+        if (!prefs.setHomeAssistantToken(haToken.getText().toString().trim())) {
+            toast("رمزگذاری امن توکن Home Assistant ممکن نشد. تنظیمات Keystore گوشی را بررسی کن.");
+            return;
+        }
         prefs.setBaseUrl(url);
         prefs.setChatModel(textOrDefault(chatModel, AppPrefs.DEFAULT_CHAT_MODEL));
         prefs.setSttModel(textOrDefault(sttModel, AppPrefs.DEFAULT_STT_MODEL));
@@ -1287,7 +1291,7 @@ public class SettingsActivity extends Activity {
         prefs.setVoicePin(TextUtil.normalizeDigits(voicePin.getText().toString().trim()));
         prefs.setAppLockPin(TextUtil.normalizeDigits(appLockPin.getText().toString().trim()));
         prefs.setHomeAssistantUrl(haUrl.getText().toString().trim());
-        prefs.setHomeAssistantToken(haToken.getText().toString().trim());
+
         prefs.setAutoBackupEnabled(autoBackupEnabled.isChecked());
         prefs.setAutoBackupHour(autoBackupHour);
         prefs.setAutoBackupMinute(autoBackupMinute);
