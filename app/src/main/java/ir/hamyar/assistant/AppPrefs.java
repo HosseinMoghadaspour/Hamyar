@@ -56,6 +56,7 @@ public final class AppPrefs {
     private static final String K_WAKE_WORD = "wake_word";
     private static final String K_WAKE_MODEL_WORD = "wake_model_word";
     private static final String K_MIGRATION_V15 = "migration_v15_autonomy";
+    private static final String K_MIGRATION_V23 = "migration_v23_safe_action_confirmations";
     private static final String K_BACKGROUND_ASSISTANT = "background_assistant";
     private static final String K_AUTONOMY_MODE = "autonomy_mode";
     private static final String K_RESPONSE_STYLE = "response_style";
@@ -108,6 +109,16 @@ public final class AppPrefs {
                     .putBoolean(K_CONFIRM_CALLS, false)
                     .putBoolean(K_CONFIRM_SMS, false)
                     .putBoolean(K_MIGRATION_V15, true)
+                    .apply();
+        }
+        // v2.3: make confirmation the safe default for calls and SMS.
+        // This one-time migration also updates existing installations that previously
+        // had the v1.5 no-confirmation default. Users can still change either switch later.
+        if (!sp.getBoolean(K_MIGRATION_V23, false)) {
+            sp.edit()
+                    .putBoolean(K_CONFIRM_CALLS, true)
+                    .putBoolean(K_CONFIRM_SMS, true)
+                    .putBoolean(K_MIGRATION_V23, true)
                     .apply();
         }
         // v1.8: migrate an existing plaintext API key to Android Keystore encryption.
@@ -208,7 +219,7 @@ public final class AppPrefs {
     }
 
     public boolean isConfirmCalls() {
-        return sp.getBoolean(K_CONFIRM_CALLS, false);
+        return sp.getBoolean(K_CONFIRM_CALLS, true);
     }
 
     public void setConfirmCalls(boolean v) {
@@ -216,7 +227,7 @@ public final class AppPrefs {
     }
 
     public boolean isConfirmSms() {
-        return sp.getBoolean(K_CONFIRM_SMS, false);
+        return sp.getBoolean(K_CONFIRM_SMS, true);
     }
 
     public void setConfirmSms(boolean v) {
