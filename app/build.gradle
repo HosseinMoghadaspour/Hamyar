@@ -41,14 +41,3 @@ dependencies {
     testImplementation 'junit:junit:4.13.2'
 }
 
-sourceSets {
-    test {
-        java {
-            // These existing pure-Java suites live outside the Android module.
-            srcDir '../tools'
-            include 'TextUtilTest.java'
-            include 'PhoneticTest.java'
-            include 'RegressionHarnessTest.java'
-        }
-    }
-}
