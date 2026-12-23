@@ -569,6 +569,34 @@ public class ToolExecutor {
         if (target.isEmpty()) target = args.optString("recipient", "").trim();
         if (target.isEmpty()) target = args.optString("url", "").trim();
 
+        if ("call_contact".equals(name) || "send_sms".equals(name)) {
+            String spokenRecipient = "call_contact".equals(name)
+                    ? args.optString("name", "").trim()
+                    : args.optString("recipient", "").trim();
+            if (TextUtil.isPhoneNumber(spokenRecipient)) {
+                target = "شماره " + TextUtil.toPersianDigits(TextUtil.normalizePhone(spokenRecipient));
+            } else if (!spokenRecipient.isEmpty() && Ui.has(ctx, Manifest.permission.READ_CONTACTS)) {
+                try {
+                    List<ContactsHelper.Contact> matches = ContactsHelper.find(ctx, spokenRecipient);
+                    ContactsHelper.Contact best = ContactsHelper.pickUnambiguousBest(matches);
+                    if (best != null) {
+                        target = best.name + " (" + TextUtil.toPersianDigits(best.number) + ")";
+                    } else if (!matches.isEmpty()) {
+                        StringBuilder candidates = new StringBuilder("چند مخاطب: ");
+                        int shown = Math.min(3, matches.size());
+                        for (int i = 0; i < shown; i++) {
+                            if (i > 0) candidates.append("، ");
+                            ContactsHelper.Contact candidate = matches.get(i);
+                            candidates.append(candidate.name).append(" ")
+                                    .append(TextUtil.toPersianDigits(candidate.number));
+                        }
+                        target = candidates.toString();
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
         String label;
         if ("reply_notification".equals(name)) label = "این پاسخ را ارسال کنم";
         else if ("call_contact".equals(name)) label = "با این مخاطب تماس بگیرم";
