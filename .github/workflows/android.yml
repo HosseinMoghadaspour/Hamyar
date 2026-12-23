@@ -33,7 +33,9 @@ jobs:
           packages: platform-tools
 
       - name: Run unit tests, lint, and build
-        run: ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest lintDebug assembleDebug --no-daemon
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
