@@ -12,8 +12,9 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Encrypts small secrets (the API key) with an AES/GCM key stored in Android Keystore.
- * Falls back to the original value if Keystore is unavailable so the app never breaks.
+ * AES/GCM helpers backed by Android Keystore.
+ * Credentials must use encryptStrict(); encrypt() retains legacy best-effort behavior
+ * only for the existing local chat store and should not be used for secrets.
  */
 public final class CryptoHelper {
 
