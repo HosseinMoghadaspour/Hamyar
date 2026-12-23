@@ -136,6 +136,21 @@ public final class AppPrefs {
         } catch (Exception ignored) {
             sp.edit().remove(K_API_KEY).apply();
         }
+
+        // Home Assistant credentials use the same fail-closed migration policy.
+        try {
+            String rawToken = sp.getString(K_HA_TOKEN, "");
+            if (rawToken != null && !rawToken.isEmpty() && !CryptoHelper.isEncrypted(rawToken)) {
+                String encrypted = CryptoHelper.encryptStrict(rawToken);
+                if (CryptoHelper.isEncrypted(encrypted)) {
+                    sp.edit().putString(K_HA_TOKEN, encrypted).apply();
+                } else {
+                    sp.edit().remove(K_HA_TOKEN).apply();
+                }
+            }
+        } catch (Exception ignored) {
+            sp.edit().remove(K_HA_TOKEN).apply();
+        }
     }
 
     public static synchronized AppPrefs get(Context context) {
@@ -540,11 +555,26 @@ public final class AppPrefs {
     }
 
     public String getHomeAssistantToken() {
-        return CryptoHelper.decrypt(sp.getString(K_HA_TOKEN, "")).trim();
+        String stored = sp.getString(K_HA_TOKEN, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setHomeAssistantToken(String v) {
-        sp.edit().putString(K_HA_TOKEN, CryptoHelper.encrypt(v == null ? "" : v.trim())).apply();
+    public boolean setHomeAssistantToken(String v) {
+        String plain = v == null ? "" : v.trim();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(plain);
+            if (!plain.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_HA_TOKEN, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Blocks notifications/SMS/call log/clipboard tools and asks the model not to touch private data. */
