@@ -500,7 +500,7 @@ public class ToolExecutor {
     private static boolean isVoicePinProtected(String name) {
         return "call_contact".equals(name) || "send_sms".equals(name)
                 || "clear_memories".equals(name) || "clear_notes".equals(name)
-                || "delete_macro".equals(name) || "remove_routine".equals(name)
+                || "delete_macro".equals(name) || "run_macro".equals(name) || "remove_routine".equals(name)
                 || "remove_location_reminder".equals(name) || "cancel_alarm".equals(name)
                 || "http_request".equals(name) || "open_settings".equals(name)
                 || "screen_control".equals(name) || "toggle_wifi".equals(name)
@@ -623,6 +623,7 @@ public class ToolExecutor {
                 || "delete_calendar_event".equals(name)
                 || "remove_routine".equals(name)
                 || "delete_macro".equals(name)
+                || "run_macro".equals(name)
                 || "cancel_alarm".equals(name)
                 || "remove_location_reminder".equals(name)
                 || "delete_task".equals(name)
@@ -717,6 +718,7 @@ public class ToolExecutor {
         else if ("delete_calendar_event".equals(name)) label = "این رویداد را حذف کنم";
         else if ("remove_routine".equals(name)) label = "این روتین را حذف کنم";
         else if ("delete_macro".equals(name)) label = "این ماکرو را حذف کنم";
+        else if ("run_macro".equals(name)) label = "این ماکرو را اجرا کنم";
         else if ("cancel_alarm".equals(name)) label = "این آلارم یا تایمر را لغو کنم";
         else if ("remove_location_reminder".equals(name)) label = "این یادآوری مکانی را حذف کنم";
         else if ("clear_notes".equals(name)) label = "همه‌ی یادداشت‌ها را پاک کنم";
@@ -730,6 +732,16 @@ public class ToolExecutor {
         if ("reply_notification".equals(name) || "send_sms".equals(name)) {
             String message = args.optString("message", "").trim();
             if (!message.isEmpty()) question.append(": «").append(TextUtil.truncate(message, 140)).append("»");
+        } else if ("run_macro".equals(name)) {
+            ChatStore.Macro macro = notesStore.findMacro(target);
+            if (macro != null && macro.stepsJson != null && !macro.stepsJson.trim().isEmpty()) {
+                try {
+                    question.append(" (")
+                            .append(TextUtil.toPersianDigits(String.valueOf(new JSONArray(macro.stepsJson).length())))
+                            .append(" مرحله‌ی ضبط‌شده)");
+                } catch (Exception ignored) {
+                }
+            }
         } else if ("http_request".equals(name)) {
             String method = args.optString("method", "GET").trim().toUpperCase(Locale.ROOT);
             question.append(" (").append(method).append(")");
