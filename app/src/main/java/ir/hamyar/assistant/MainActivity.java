@@ -910,6 +910,9 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         if (destroyed || gen != sessionGen) {
             return;
         }
+        if (toolExecutor != null) {
+            toolExecutor.onUserMessage(text);
+        }
         if (ConversationCommands.isCloseCommand(text)) {
             closeChatFromCommand();
             return;
