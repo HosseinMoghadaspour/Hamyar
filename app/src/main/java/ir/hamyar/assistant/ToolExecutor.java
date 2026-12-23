@@ -123,7 +123,7 @@ public class ToolExecutor {
         String normalized = TextUtil.normalizeFa(text == null ? "" : text)
                 .toLowerCase(Locale.ROOT)
                 .replaceAll("[،,.!؟?؛:]+", " ")
-                .replaceAll("\\\\s+", " ")
+                .replaceAll("\\s+", " ")
                 .trim();
         return "بله".equals(normalized)
                 || "اره".equals(normalized)
@@ -556,17 +556,6 @@ public class ToolExecutor {
             signature.append('\n').append(key).append('=').append(String.valueOf(args.opt(key)));
         }
         return signature.toString();
-    }
-
-
-        return "reply_notification".equals(name)
-                || "update_calendar_event".equals(name)
-                || "delete_calendar_event".equals(name)
-                || "remove_routine".equals(name)
-                || "delete_macro".equals(name)
-                || "cancel_alarm".equals(name)
-                || "remove_location_reminder".equals(name)
-                || "delete_task".equals(name);
     }
 
     private String explicitConfirmation(String name, JSONObject args) {
