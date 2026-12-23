@@ -151,6 +151,28 @@ public final class AppPrefs {
         } catch (Exception ignored) {
             sp.edit().remove(K_HA_TOKEN).apply();
         }
+
+        // v2.3: voice and app-lock PINs must never remain plaintext in preferences.
+        migrateStrictSecret(K_VOICE_PIN);
+        migrateStrictSecret(K_APP_LOCK_PIN);
+    }
+
+    private void migrateStrictSecret(String preferenceKey) {
+        try {
+            String raw = sp.getString(preferenceKey, "");
+            if (raw == null || raw.isEmpty() || CryptoHelper.isEncrypted(raw)) {
+                return;
+            }
+            String encrypted = CryptoHelper.encryptStrict(raw);
+            if (CryptoHelper.isEncrypted(encrypted)) {
+                sp.edit().putString(preferenceKey, encrypted).apply();
+            } else {
+                sp.edit().remove(preferenceKey).apply();
+            }
+        } catch (Exception ignored) {
+            // Fail closed rather than retaining a plaintext authentication PIN.
+            sp.edit().remove(preferenceKey).apply();
+        }
     }
 
     public static synchronized AppPrefs get(Context context) {
@@ -538,12 +560,26 @@ public final class AppPrefs {
 
     /** Optional voice PIN required before sensitive tools; empty means disabled. */
     public String getVoicePin() {
-        String v = sp.getString(K_VOICE_PIN, "");
-        return v == null ? "" : v.trim();
+        String stored = sp.getString(K_VOICE_PIN, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setVoicePin(String v) {
-        sp.edit().putString(K_VOICE_PIN, v == null ? "" : v.trim()).apply();
+    public boolean setVoicePin(String v) {
+        String pin = v == null ? "" : v.trim();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(pin);
+            if (!pin.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_VOICE_PIN, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public String getHomeAssistantUrl() {
@@ -596,12 +632,26 @@ public final class AppPrefs {
 
     /** App lock PIN (empty = disabled). Stored encrypted with Keystore. */
     public String getAppLockPin() {
-        return CryptoHelper.decrypt(sp.getString(K_APP_LOCK_PIN, "")).trim();
+        String stored = sp.getString(K_APP_LOCK_PIN, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setAppLockPin(String v) {
+    public boolean setAppLockPin(String v) {
         String pin = v == null ? "" : v.trim();
-        sp.edit().putString(K_APP_LOCK_PIN, pin.isEmpty() ? "" : CryptoHelper.encrypt(pin)).apply();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(pin);
+            if (!pin.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_APP_LOCK_PIN, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public boolean isAppLockEnabled() {
