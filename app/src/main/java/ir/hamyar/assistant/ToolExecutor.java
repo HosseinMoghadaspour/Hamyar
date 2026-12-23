@@ -161,26 +161,57 @@ public class ToolExecutor {
         }
     }
 
-    private static JSONObject redactSensitiveArgs(JSONObject source) {
+    private static JSONObject redactSensitiveArgs(JSONObject source, String actionName) {
         try {
             JSONObject safe = new JSONObject(source == null ? "{}" : source.toString());
             redactJsonObject(safe);
+            redactActionPayload(safe, actionName);
             return safe;
         } catch (Exception e) {
             return new JSONObject();
         }
     }
 
-    private static String redactSensitiveResult(String source) {
+    private static String redactSensitiveResult(String source, String actionName) {
         if (source == null || source.isEmpty()) {
             return "";
         }
         try {
             JSONObject safe = new JSONObject(source);
             redactJsonObject(safe);
+            redactActionPayload(safe, actionName);
             return safe.toString();
         } catch (Exception ignored) {
             return TextUtil.truncate(source, 500);
+        }
+    }
+
+    /** Redact private payloads even when they are not credentials or tokens. */
+    private static void redactActionPayload(JSONObject object, String actionName) throws Exception {
+        if (object == null || actionName == null) {
+            return;
+        }
+        if ("send_sms".equals(actionName) || "reply_notification".equals(actionName)) {
+            redactField(object, "message");
+        } else if ("http_request".equals(actionName)) {
+            redactField(object, "body");
+            redactField(object, "data");
+        } else if ("type_text".equals(actionName) || "set_clipboard".equals(actionName)) {
+            redactField(object, "text");
+            redactField(object, "value");
+        } else if ("add_note".equals(actionName) || "save_memory".equals(actionName)
+                || "save_journal".equals(actionName)) {
+            redactField(object, "text");
+            redactField(object, "content");
+        } else if ("add_task".equals(actionName)) {
+            redactField(object, "title");
+            redactField(object, "description");
+        }
+    }
+
+    private static void redactField(JSONObject object, String key) throws Exception {
+        if (object.has(key) && !object.isNull(key)) {
+            object.put(key, "[PRIVATE CONTENT REDACTED]");
         }
     }
 
@@ -261,7 +292,7 @@ public class ToolExecutor {
                 }
             } catch (Exception ignored) {
             }
-            notesStore.addAction(name, redactSensitiveArgs(args).toString(), success, redactSensitiveResult(result));
+            notesStore.addAction(name, redactSensitiveArgs(args, name).toString(), success, redactSensitiveResult(result, name));
         } catch (Exception ignored) {
         }
         return result;
