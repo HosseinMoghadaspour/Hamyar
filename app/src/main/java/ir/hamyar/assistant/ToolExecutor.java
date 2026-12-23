@@ -513,7 +513,10 @@ public class ToolExecutor {
                 || "delete_macro".equals(name)
                 || "cancel_alarm".equals(name)
                 || "remove_location_reminder".equals(name)
-                || "delete_task".equals(name);
+                || "delete_task".equals(name)
+                || "clear_notes".equals(name)
+                || "clear_memories".equals(name)
+                || "http_request".equals(name);
     }
 
     private synchronized String requireUserApproval(String name, JSONObject args) {
@@ -564,6 +567,7 @@ public class ToolExecutor {
         if (target.isEmpty()) target = args.optString("query", "").trim();
         if (target.isEmpty()) target = args.optString("target", "").trim();
         if (target.isEmpty()) target = args.optString("recipient", "").trim();
+        if (target.isEmpty()) target = args.optString("url", "").trim();
 
         String label;
         if ("reply_notification".equals(name)) label = "این پاسخ را ارسال کنم";
@@ -575,13 +579,22 @@ public class ToolExecutor {
         else if ("delete_macro".equals(name)) label = "این ماکرو را حذف کنم";
         else if ("cancel_alarm".equals(name)) label = "این آلارم یا تایمر را لغو کنم";
         else if ("remove_location_reminder".equals(name)) label = "این یادآوری مکانی را حذف کنم";
-        else label = "این کار را حذف کنم";
+        else if ("clear_notes".equals(name)) label = "همه‌ی یادداشت‌ها را پاک کنم";
+        else if ("clear_memories".equals(name)) label = "کل حافظه‌ی ذخیره‌شده را پاک کنم";
+        else if ("http_request".equals(name)) label = "این درخواست را به سرویس بیرونی ارسال کنم";
+        else if ("delete_task".equals(name)) label = "این کار را حذف کنم";
+        else label = "این عملیات را انجام دهم";
 
         StringBuilder question = new StringBuilder(label);
         if (!target.isEmpty()) question.append(" («").append(TextUtil.truncate(target, 70)).append("»)");
         if ("reply_notification".equals(name) || "send_sms".equals(name)) {
             String message = args.optString("message", "").trim();
             if (!message.isEmpty()) question.append(": «").append(TextUtil.truncate(message, 140)).append("»");
+        } else if ("http_request".equals(name)) {
+            String method = args.optString("method", "GET").trim().toUpperCase(Locale.ROOT);
+            question.append(" (").append(method).append(")");
+            String url = args.optString("url", "").trim();
+            if (!url.isEmpty()) question.append(" ").append(TextUtil.truncate(url, 120));
         }
         question.append("؟");
         try {
