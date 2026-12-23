@@ -79,6 +79,14 @@ public class ToolExecutor {
     private final ChatStore notesStore;
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    // One-turn, in-memory approval. A model-supplied confirmed=true is never sufficient
+    // without an explicit affirmative user message after the approval prompt.
+    private static final long APPROVAL_TIMEOUT_MS = 120000L;
+    private String pendingApprovalAction = "";
+    private String pendingApprovalSignature = "";
+    private long pendingApprovalAt = 0L;
+    private boolean pendingApprovalGranted = false;
+
     public ToolExecutor(Activity activity, AppPrefs prefs, Listener listener) {
         this.ctx = activity.getApplicationContext();
         this.activityRef = new WeakReference<>(activity);
@@ -93,6 +101,59 @@ public class ToolExecutor {
         } catch (Exception ignored) {
         }
     }
+
+    /** Called for every new user turn so an approval is tied to an explicit follow-up. */
+    public synchronized void onUserMessage(String text) {
+        if (pendingApprovalAction.isEmpty()) {
+            return;
+        }
+        if (System.currentTimeMillis() - pendingApprovalAt > APPROVAL_TIMEOUT_MS) {
+            clearPendingApproval();
+            return;
+        }
+        if (isAffirmativeConfirmation(text)) {
+            pendingApprovalGranted = true;
+        } else {
+            // Any other new user message cancels the outstanding approval request.
+            clearPendingApproval();
+        }
+    }
+
+    private static boolean isAffirmativeConfirmation(String text) {
+        String normalized = TextUtil.normalizeFa(text == null ? "" : text)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[،,.!؟?؛:]+", " ")
+                .replaceAll("\\\\s+", " ")
+                .trim();
+        return "بله".equals(normalized)
+                || "اره".equals(normalized)
+                || "حتما".equals(normalized)
+                || "باشه".equals(normalized)
+                || "اوکی".equals(normalized)
+                || "اوکیه".equals(normalized)
+                || "تایید".equals(normalized)
+                || "تایید میکنم".equals(normalized)
+                || "بله بفرست".equals(normalized)
+                || "بله ارسال کن".equals(normalized)
+                || "حتما بفرست".equals(normalized)
+                || "انجام بده".equals(normalized)
+                || "انجامش بده".equals(normalized)
+                || "بفرست".equals(normalized)
+                || "ارسال کن".equals(normalized)
+                || "زنگ بزن".equals(normalized)
+                || "تماس بگیر".equals(normalized)
+                || "yes".equals(normalized)
+                || "ok".equals(normalized);
+    }
+
+    private void clearPendingApproval() {
+        pendingApprovalAction = "";
+        pendingApprovalSignature = "";
+        pendingApprovalAt = 0L;
+        pendingApprovalGranted = false;
+    }
+
+
 
     private void emit(String text, String kind) {
         if (listener != null) {
@@ -147,8 +208,9 @@ public class ToolExecutor {
                         "این کار حساس است و رمز صوتی لازم دارد. اول رمز صوتی را از کاربر بپرس و بعد همان ابزار را با voice_pin بفرست.");
             }
         }
-        if (requiresExplicitConfirmation(name) && !args.optBoolean("confirmed", false)) {
-            return explicitConfirmation(name, args);
+        String approvalResult = requireUserApproval(name, args);
+        if (approvalResult != null) {
+            return approvalResult;
         }
         try {
             if ("open_app".equals(name)) {
@@ -441,7 +503,62 @@ public class ToolExecutor {
                 .toString();
     }
 
-    private static boolean requiresExplicitConfirmation(String name) {
+    private boolean requiresExplicitConfirmation(String name) {
+        return "call_contact".equals(name) && prefs.isConfirmCalls()
+                || "send_sms".equals(name) && prefs.isConfirmSms()
+                || "reply_notification".equals(name)
+                || "update_calendar_event".equals(name)
+                || "delete_calendar_event".equals(name)
+                || "remove_routine".equals(name)
+                || "delete_macro".equals(name)
+                || "cancel_alarm".equals(name)
+                || "remove_location_reminder".equals(name)
+                || "delete_task".equals(name);
+    }
+
+    private synchronized String requireUserApproval(String name, JSONObject args) {
+        if (!requiresExplicitConfirmation(name)) {
+            return null;
+        }
+        String signature = approvalSignature(name, args);
+        boolean fresh = !pendingApprovalAction.isEmpty()
+                && System.currentTimeMillis() - pendingApprovalAt <= APPROVAL_TIMEOUT_MS;
+        boolean sameAction = fresh
+                && pendingApprovalAction.equals(name)
+                && pendingApprovalSignature.equals(signature);
+
+        if (args.optBoolean("confirmed", false) && sameAction && pendingApprovalGranted) {
+            clearPendingApproval();
+            return null;
+        }
+
+        if (!sameAction) {
+            pendingApprovalAction = name;
+            pendingApprovalSignature = signature;
+            pendingApprovalAt = System.currentTimeMillis();
+            pendingApprovalGranted = false;
+        }
+        return explicitConfirmation(name, args);
+    }
+
+    private String approvalSignature(String name, JSONObject args) {
+        List<String> keys = new ArrayList<>();
+        java.util.Iterator<String> iterator = args.keys();
+        while (iterator.hasNext()) {
+            String key = iterator.next();
+            if (!"confirmed".equals(key) && !"voice_pin".equals(key)) {
+                keys.add(key);
+            }
+        }
+        java.util.Collections.sort(keys);
+        StringBuilder signature = new StringBuilder(name);
+        for (String key : keys) {
+            signature.append('\n').append(key).append('=').append(String.valueOf(args.opt(key)));
+        }
+        return signature.toString();
+    }
+
+
         return "reply_notification".equals(name)
                 || "update_calendar_event".equals(name)
                 || "delete_calendar_event".equals(name)
@@ -457,9 +574,12 @@ public class ToolExecutor {
         if (target.isEmpty()) target = args.optString("name", "").trim();
         if (target.isEmpty()) target = args.optString("query", "").trim();
         if (target.isEmpty()) target = args.optString("target", "").trim();
+        if (target.isEmpty()) target = args.optString("recipient", "").trim();
 
         String label;
         if ("reply_notification".equals(name)) label = "این پاسخ را ارسال کنم";
+        else if ("call_contact".equals(name)) label = "با این مخاطب تماس بگیرم";
+        else if ("send_sms".equals(name)) label = "این پیامک را ارسال کنم";
         else if ("update_calendar_event".equals(name)) label = "این رویداد را ویرایش کنم";
         else if ("delete_calendar_event".equals(name)) label = "این رویداد را حذف کنم";
         else if ("remove_routine".equals(name)) label = "این روتین را حذف کنم";
@@ -470,7 +590,7 @@ public class ToolExecutor {
 
         StringBuilder question = new StringBuilder(label);
         if (!target.isEmpty()) question.append(" («").append(TextUtil.truncate(target, 70)).append("»)");
-        if ("reply_notification".equals(name)) {
+        if ("reply_notification".equals(name) || "send_sms".equals(name)) {
             String message = args.optString("message", "").trim();
             if (!message.isEmpty()) question.append(": «").append(TextUtil.truncate(message, 140)).append("»");
         }
