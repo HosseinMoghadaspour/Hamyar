@@ -174,6 +174,7 @@ if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 $ks = Join-Path $project 'debug.keystore'
 $ksPass = 'android'
+$keyPass = $ksPass
 $keyAlias = 'androiddebugkey'
 $outName = "Hamyar-$versionName.apk"
 if ($Release) {
