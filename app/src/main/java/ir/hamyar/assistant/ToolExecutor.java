@@ -623,6 +623,16 @@ public class ToolExecutor {
             question.append(" (").append(method).append(")");
             String url = args.optString("url", "").trim();
             if (!url.isEmpty()) question.append(" ").append(TextUtil.truncate(url, 120));
+            String body = args.optString("body", args.optString("data", "")).trim();
+            if (!body.isEmpty()) question.append(" — داده: «").append(TextUtil.truncate(body, 180)).append("»");
+        } else if ("update_calendar_event".equals(name)) {
+            try {
+                JSONObject details = new JSONObject(args.toString());
+                details.remove("confirmed");
+                details.remove("voice_pin");
+                question.append(" — تغییرات: ").append(TextUtil.truncate(details.toString(), 240));
+            } catch (Exception ignored) {
+            }
         }
         question.append("؟");
         try {
