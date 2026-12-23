@@ -1248,8 +1248,11 @@ public class SettingsActivity extends Activity {
         url = AiClient.normalizeBaseUrl(url);
         baseUrl.setText(url);
 
+        if (!prefs.setApiKey(key)) {
+            toast("رمزگذاری امن کلید API ممکن نشد. تنظیمات Keystore گوشی را بررسی کن و دوباره تلاش کن.");
+            return;
+        }
         prefs.setBaseUrl(url);
-        prefs.setApiKey(key);
         prefs.setChatModel(textOrDefault(chatModel, AppPrefs.DEFAULT_CHAT_MODEL));
         prefs.setSttModel(textOrDefault(sttModel, AppPrefs.DEFAULT_STT_MODEL));
         prefs.setSttHints(sttHints.getText().toString());
