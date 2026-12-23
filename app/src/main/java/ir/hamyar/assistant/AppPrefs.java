@@ -121,13 +121,20 @@ public final class AppPrefs {
                     .putBoolean(K_MIGRATION_V23, true)
                     .apply();
         }
-        // v1.8: migrate an existing plaintext API key to Android Keystore encryption.
+        // v1.8/v2.3: migrate a legacy plaintext API key using strict encryption.
+        // If encryption fails, remove the plaintext value rather than preserving an exposed secret.
         try {
             String rawKey = sp.getString(K_API_KEY, "");
             if (rawKey != null && !rawKey.isEmpty() && !CryptoHelper.isEncrypted(rawKey)) {
-                sp.edit().putString(K_API_KEY, CryptoHelper.encrypt(rawKey)).apply();
+                String encrypted = CryptoHelper.encryptStrict(rawKey);
+                if (CryptoHelper.isEncrypted(encrypted)) {
+                    sp.edit().putString(K_API_KEY, encrypted).apply();
+                } else {
+                    sp.edit().remove(K_API_KEY).apply();
+                }
             }
         } catch (Exception ignored) {
+            sp.edit().remove(K_API_KEY).apply();
         }
     }
 
@@ -147,11 +154,27 @@ public final class AppPrefs {
     }
 
     public String getApiKey() {
-        return CryptoHelper.decrypt(sp.getString(K_API_KEY, "")).trim();
+        String stored = sp.getString(K_API_KEY, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        // decrypt() returns the ciphertext on authentication/key errors; never expose it as an API key.
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setApiKey(String v) {
-        sp.edit().putString(K_API_KEY, CryptoHelper.encrypt(v == null ? "" : v.trim())).apply();
+    public boolean setApiKey(String v) {
+        String plain = v == null ? "" : v.trim();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(plain);
+            if (!plain.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_API_KEY, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public String getChatModel() {
