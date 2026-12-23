@@ -114,7 +114,8 @@ public class ToolExecutor {
                     success = false;
                 }
                 if (r.optBoolean("needs_confirmation", false)) {
-                    success = true;
+                    // A pending approval is not a completed device action.
+                    success = false;
                 }
             } catch (Exception ignored) {
             }
@@ -145,6 +146,9 @@ public class ToolExecutor {
                 return error("voice_pin_required",
                         "این کار حساس است و رمز صوتی لازم دارد. اول رمز صوتی را از کاربر بپرس و بعد همان ابزار را با voice_pin بفرست.");
             }
+        }
+        if (requiresExplicitConfirmation(name) && !args.optBoolean("confirmed", false)) {
+            return explicitConfirmation(name, args);
         }
         try {
             if ("open_app".equals(name)) {
@@ -435,6 +439,51 @@ public class ToolExecutor {
                 .put("question", question)
                 .put("next_step", nextStep)
                 .toString();
+    }
+
+    private static boolean requiresExplicitConfirmation(String name) {
+        return "reply_notification".equals(name)
+                || "update_calendar_event".equals(name)
+                || "delete_calendar_event".equals(name)
+                || "remove_routine".equals(name)
+                || "delete_macro".equals(name)
+                || "cancel_alarm".equals(name)
+                || "remove_location_reminder".equals(name)
+                || "delete_task".equals(name);
+    }
+
+    private String explicitConfirmation(String name, JSONObject args) {
+        String target = args.optString("title", "").trim();
+        if (target.isEmpty()) target = args.optString("name", "").trim();
+        if (target.isEmpty()) target = args.optString("query", "").trim();
+        if (target.isEmpty()) target = args.optString("target", "").trim();
+
+        String label;
+        if ("reply_notification".equals(name)) label = "این پاسخ را ارسال کنم";
+        else if ("update_calendar_event".equals(name)) label = "این رویداد را ویرایش کنم";
+        else if ("delete_calendar_event".equals(name)) label = "این رویداد را حذف کنم";
+        else if ("remove_routine".equals(name)) label = "این روتین را حذف کنم";
+        else if ("delete_macro".equals(name)) label = "این ماکرو را حذف کنم";
+        else if ("cancel_alarm".equals(name)) label = "این آلارم یا تایمر را لغو کنم";
+        else if ("remove_location_reminder".equals(name)) label = "این یادآوری مکانی را حذف کنم";
+        else label = "این کار را حذف کنم";
+
+        StringBuilder question = new StringBuilder(label);
+        if (!target.isEmpty()) question.append(" («").append(TextUtil.truncate(target, 70)).append("»)");
+        if ("reply_notification".equals(name)) {
+            String message = args.optString("message", "").trim();
+            if (!message.isEmpty()) question.append(": «").append(TextUtil.truncate(message, 140)).append("»");
+        }
+        question.append("؟");
+        try {
+            return new JSONObject()
+                    .put("needs_confirmation", true)
+                    .put("question", question.toString())
+                    .put("next_step", "فقط اگر کاربر در پیام بعدی صریحاً پاسخ مثبت داد، همین ابزار را با همان آرگومان‌ها و confirmed=true دوباره فراخوانی کن. درخواست اولیه یا سکوت، تأیید محسوب نمی‌شود.")
+                    .toString();
+        } catch (Exception e) {
+            return error("confirmation_required", "برای ادامه‌ی این عملیات باید ابتدا از کاربر تأیید صریح بگیری.");
+        }
     }
 
     private String placeCall(String number, String displayName) throws Exception {
