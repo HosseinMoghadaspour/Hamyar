@@ -11,8 +11,8 @@ android {
         minSdk 23
         // Intentionally tuned for Android 6-8 (Galaxy J5 Prime runs Android 8.0).
         targetSdk 28
-        versionCode 18
-        versionName "2.2.1"
+        versionCode 19
+        versionName "2.3.0"
     }
 
     buildTypes {
@@ -37,4 +37,18 @@ android {
 // No third-party runtime dependencies: pure Android framework keeps the APK tiny
 // and fast on a 2 GB RAM / Android 8 phone.
 dependencies {
+    // JVM regression suites for the Persian text and contact-matching helpers.
+    testImplementation 'junit:junit:4.13.2'
+}
+
+sourceSets {
+    test {
+        java {
+            // These existing pure-Java suites live outside the Android module.
+            srcDir '../tools'
+            include 'TextUtilTest.java'
+            include 'PhoneticTest.java'
+            include 'RegressionHarnessTest.java'
+        }
+    }
 }
