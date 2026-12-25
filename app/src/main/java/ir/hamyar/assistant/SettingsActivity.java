@@ -1004,6 +1004,7 @@ public class SettingsActivity extends Activity {
                             return;
                         }
                         updateBackupPasswordStatus();
+                        autoBackupEnabled.setChecked(prefs.isAutoBackupEnabled());
                         BackupScheduler.reschedule(SettingsActivity.this);
                         dialog.dismiss();
                         toast(getString(R.string.settings_backup_password_saved));
