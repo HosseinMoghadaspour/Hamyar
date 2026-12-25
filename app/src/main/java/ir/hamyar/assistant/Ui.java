@@ -234,10 +234,38 @@ public final class Ui {
         return c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Google Play restricts SMS and call-log permissions to apps actively acting
+     * as the default SMS, Phone, or Assistant handler. Hamyar only declares the
+     * Assistant capability, so these requests stay blocked until that role is held.
+     */
+    public static boolean requiresDefaultAssistantRole(String permission) {
+        return Manifest.permission.SEND_SMS.equals(permission)
+                || Manifest.permission.READ_SMS.equals(permission)
+                || Manifest.permission.RECEIVE_SMS.equals(permission)
+                || Manifest.permission.READ_CALL_LOG.equals(permission);
+    }
+
+    public static boolean canRequestPermission(Context context, String permission) {
+        return !requiresDefaultAssistantRole(permission) || isDefaultAssistant(context);
+    }
+
+    public static boolean hasMissingAssistantRestrictedPermissions(Context context) {
+        if (context == null || isDefaultAssistant(context)) {
+            return false;
+        }
+        for (String permission : REQUIRED_PERMISSIONS) {
+            if (requiresDefaultAssistantRole(permission) && !has(context, permission)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static List<String> missingPermissions(Context c) {
         List<String> missing = new ArrayList<>();
         for (String p : REQUIRED_PERMISSIONS) {
-            if (!has(c, p)) {
+            if (!has(c, p) && canRequestPermission(c, p)) {
                 missing.add(p);
             }
         }
@@ -293,8 +321,11 @@ public final class Ui {
         return TextUtils.join("، ", labels);
     }
 
-    /** Requests all currently missing runtime permissions. Returns true if a request was launched. */
+    /** Requests all currently eligible runtime permissions; restricted permissions are role-gated. */
     public static boolean requestMissingPermissions(Activity activity, int requestCode) {
+        if (activity == null) {
+            return false;
+        }
         List<String> missing = missingPermissions(activity);
         if (missing.isEmpty()) {
             return false;
@@ -412,6 +443,26 @@ public final class Ui {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    /** Requests the Assistant role directly on Android 10+, with a legacy settings fallback. */
+    public static boolean requestDefaultAssistant(Activity activity, int requestCode) {
+        if (activity == null || isDefaultAssistant(activity)) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                RoleManager roles = (RoleManager) activity.getSystemService(Context.ROLE_SERVICE);
+                if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                    activity.startActivityForResult(
+                            roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), requestCode);
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        openDefaultAssistantSettings(activity);
+        return true;
     }
 
     public static void openDefaultAssistantSettings(Context c) {
