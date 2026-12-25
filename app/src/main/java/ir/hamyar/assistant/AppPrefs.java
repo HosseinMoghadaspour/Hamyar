@@ -86,6 +86,7 @@ public final class AppPrefs {
     private static final String K_AUTO_BACKUP_MINUTE = "auto_backup_minute";
     private static final String K_LAST_BACKUP_AT = "last_backup_at";
     private static final String K_LAST_BACKUP_PATH = "last_backup_path";
+    private static final String K_BACKUP_PASSWORD = "backup_password";
     private static final String K_USAGE_REQUESTS = "usage_requests";
     private static final String K_USAGE_CHARS = "usage_chars";
     private static final String K_MORNING_ENABLED = "morning_enabled";
@@ -748,6 +749,34 @@ public final class AppPrefs {
                 .putLong(K_LAST_BACKUP_AT, when)
                 .putString(K_LAST_BACKUP_PATH, path == null ? "" : path)
                 .apply();
+    }
+
+    /** Backup passphrases are kept only as Android-Keystore ciphertext on this device. */
+    public String getBackupPassword() {
+        String stored = sp.getString(K_BACKUP_PASSWORD, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String plain = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(plain) ? "" : plain;
+    }
+
+    public boolean setBackupPassword(String value) {
+        String plain = value == null ? "" : value;
+        if (plain.isEmpty()) {
+            sp.edit().remove(K_BACKUP_PASSWORD).apply();
+            return true;
+        }
+        try {
+            String encrypted = CryptoHelper.encryptStrict(plain);
+            if (!CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_BACKUP_PASSWORD, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public int getUsageRequests() {
