@@ -1280,8 +1280,11 @@ public class ToolExecutor {
         }
         try {
             BluetoothAdapter ba = BluetoothAdapter.getDefaultAdapter();
-            if (ba != null) {
+            if (ba != null && (!Ui.requiresBluetoothConnectPermission(ctx)
+                    || Ui.has(ctx, Manifest.permission.BLUETOOTH_CONNECT))) {
                 out.put("bluetooth_enabled", ba.isEnabled());
+            } else if (ba != null) {
+                out.put("bluetooth_permission_required", true);
             }
         } catch (Exception ignored) {
         }
@@ -2003,6 +2006,36 @@ public class ToolExecutor {
             if (ba == null) {
                 return error("bluetooth_failed", "این گوشی بلوتوث ندارد.");
             }
+
+            if (Ui.requiresBluetoothConnectPermission(ctx)
+                    && !Ui.has(ctx, Manifest.permission.BLUETOOTH_CONNECT)) {
+                return permissionRequired(Manifest.permission.BLUETOOTH_CONNECT, "برای بررسی وضعیت بلوتوث");
+            }
+
+            // Android 13+ no longer lets ordinary apps toggle the adapter directly
+            // when targeting API 33+. Ask the system to enable it, or send the user
+            // to Bluetooth Settings to disable it. Never report success before consent.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && ctx.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.TIRAMISU) {
+                Intent systemIntent = on
+                        ? new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+                        : new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                systemIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (systemIntent.resolveActivity(ctx.getPackageManager()) == null) {
+                    return error("bluetooth_failed", "صفحه‌ی کنترل بلوتوث در این گوشی در دسترس نیست.");
+                }
+                ctx.startActivity(systemIntent);
+                JSONObject result = new JSONObject();
+                result.put("success", false);
+                result.put("requires_user_action", true);
+                result.put("requested_on", on);
+                result.put("message", on
+                        ? "درخواست سیستمی روشن‌کردن بلوتوث باز شد؛ کاربر باید آن را تأیید کند."
+                        : "تنظیمات بلوتوث باز شد؛ کاربر باید آن را خاموش کند.");
+                emit("🔵 برای تغییر بلوتوث تأیید کاربر لازم است", "info");
+                return result.toString();
+            }
+
             if (on && !ba.isEnabled()) {
                 boolean changed = ba.enable();
                 if (!changed) {
