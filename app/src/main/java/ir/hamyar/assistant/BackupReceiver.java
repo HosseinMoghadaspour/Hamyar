@@ -12,7 +12,7 @@ import java.util.Comparator;
 import java.util.Date;
 import java.util.Locale;
 
-/** Writes a timestamped backup file and keeps the newest 7 automatic backups. */
+/** Writes encrypted timestamped backups and keeps the newest seven automatic backups. */
 public class BackupReceiver extends BroadcastReceiver {
 
     @Override
@@ -27,29 +27,52 @@ public class BackupReceiver extends BroadcastReceiver {
             if (!prefs.isAutoBackupEnabled()) {
                 return;
             }
+            // Never create a plaintext automatic backup. The passphrase is stored encrypted
+            // in SharedPreferences using the device's Android Keystore key.
+            final String password = prefs.getBackupPassword();
+            if (password == null || password.length() < 12) {
+                return;
+            }
+
             final PendingResult pending = goAsync();
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        String json = BackupHelper.exportJson(app);
+                        String json = BackupHelper.exportEncrypted(app, password);
                         File dir = app.getExternalFilesDir("backups");
                         if (dir == null) {
                             dir = new File(app.getFilesDir(), "backups");
                         }
-                        //noinspection ResultOfMethodCallIgnored
-                        dir.mkdirs();
-                        String stamp = new SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(new Date());
-                        File out = new File(dir, "hamyar-backup-" + stamp + ".json");
-                        FileOutputStream fos = new FileOutputStream(out);
-                        try {
-                            fos.write(json.getBytes("UTF-8"));
-                            fos.flush();
-                        } finally {
-                            fos.close();
+                        if (!dir.exists() && !dir.mkdirs() && !dir.isDirectory()) {
+                            throw new IllegalStateException("Could not create backup directory");
                         }
-                        prefs.setLastBackup(System.currentTimeMillis(), out.getAbsolutePath());
-                        prune(dir);
+
+                        String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss-SSS", Locale.US)
+                                .format(new Date());
+                        File temp = File.createTempFile("hamyar-backup-", ".tmp", dir);
+                        try {
+                            FileOutputStream fos = new FileOutputStream(temp);
+                            try {
+                                fos.write(json.getBytes("UTF-8"));
+                                fos.flush();
+                                fos.getFD().sync();
+                            } finally {
+                                fos.close();
+                            }
+
+                            File out = new File(dir, "hamyar-backup-" + stamp + ".hbk");
+                            if (out.exists() || !temp.renameTo(out)) {
+                                throw new IllegalStateException("Could not finalize backup file");
+                            }
+                            prefs.setLastBackup(System.currentTimeMillis(), out.getAbsolutePath());
+                            prune(dir);
+                        } finally {
+                            if (temp.exists()) {
+                                //noinspection ResultOfMethodCallIgnored
+                                temp.delete();
+                            }
+                        }
                     } catch (Exception ignored) {
                     } finally {
                         try {
@@ -66,18 +89,33 @@ public class BackupReceiver extends BroadcastReceiver {
     private static void prune(File dir) {
         try {
             File[] files = dir.listFiles();
-            if (files == null || files.length <= 7) {
+            if (files == null) {
                 return;
             }
-            Arrays.sort(files, new Comparator<File>() {
+
+            // Remove legacy plaintext auto-backups only after a new encrypted file exists.
+            for (File file : files) {
+                String name = file.getName();
+                if (file.isFile() && name.startsWith("hamyar-backup-") && name.endsWith(".json")) {
+                    //noinspection ResultOfMethodCallIgnored
+                    file.delete();
+                }
+            }
+
+            File[] encrypted = dir.listFiles((directory, name) ->
+                    name.startsWith("hamyar-backup-") && name.endsWith(".hbk"));
+            if (encrypted == null || encrypted.length <= 7) {
+                return;
+            }
+            Arrays.sort(encrypted, new Comparator<File>() {
                 @Override
                 public int compare(File a, File b) {
                     return Long.compare(b.lastModified(), a.lastModified());
                 }
             });
-            for (int i = 7; i < files.length; i++) {
+            for (int i = 7; i < encrypted.length; i++) {
                 //noinspection ResultOfMethodCallIgnored
-                files[i].delete();
+                encrypted[i].delete();
             }
         } catch (Exception ignored) {
         }
