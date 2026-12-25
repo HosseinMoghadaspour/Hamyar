@@ -210,7 +210,7 @@ Hamyar/
 │  │  ├─ AssistantOverlayService.java  حاشیه‌ی نورانی + دیالوگ شناور روی همه‌ی برنامه‌ها (پس‌زمینه)
 │  │  ├─ RoutineService.java          اجرای خودکار روتین‌ها (ساعت، باتری، شارژر، وای‌فای)
 │  │  ├─ HamyarWidgetProvider.java     ویجت صفحه‌ی اصلی (بزن و بگو)
-│  │  ├─ CryptoHelper.java            رمزگذاری کلید API با Android Keystore
+│  │  ├─ CryptoHelper.java            رمزگذاری fail-closed با Android Keystore
 │  │  ├─ SystemControls.java          کنترل صفحه (روشن/خاموش)، مدیر دستگاه، WRITE_SETTINGS و DND
 │  │  ├─ HamyarDeviceAdminReceiver.java  گیرنده‌ی مدیر دستگاه (فقط قفل/خاموش کردن صفحه)
 │  │  ├─ SystemPrompt.java            پرامپت فارسی + اطلاعات لحظه‌ای گوشی
@@ -247,7 +247,7 @@ MainActivity ──▶ AiClient.streamChat (/chat/completions, stream=true, tool
 ### ابزارهای در اختیار مدل (۷۹ ابزار)
 `open_app` · `list_apps` · `call_contact` · `send_sms` · `web_search` · `open_url` · `open_settings` · `set_alarm` · `set_timer` · `get_device_status` · `set_volume` · `media_control` · `toggle_flashlight` · `read_screen` · `click_text` · `type_text` · `scroll_screen` · `press_key` · `add_note` · `list_notes` · `clear_notes` · `open_search` · `play_music` · `save_memory` · `list_memories` · `forget_memory` · `clear_memories` · `search_history` · `read_notifications` · `reply_notification` · `list_calendar_events` · `add_calendar_event` · `screen_control` · `set_brightness` · `set_screen_timeout` · `set_auto_rotate` · `toggle_wifi` · `toggle_bluetooth` · `set_dnd` · `add_routine` · `list_routines` · `remove_routine` · `save_macro` · `run_macro` · `list_macros` · `delete_macro` · `read_sms` · `update_calendar_event` · `delete_calendar_event` · `list_alarms_timers` · `cancel_alarm` · `snooze_alarm` · `add_location_reminder` · `list_location_reminders` · `remove_location_reminder` · `read_call_log` · `call_action` · `tap_xy` · `long_press_xy` · `swipe` · `wait_for_text` · `get_clipboard` · `set_clipboard` · `start_macro_recording` · `stop_macro_recording` · `look_at_camera` · `http_request` · `list_recent_actions` · `save_journal` · `list_journal` · `run_scene` · `look_at_screen` · `add_task` · `list_tasks` · `complete_task` · `delete_task` · `find_free_time` · `home_assistant` · `security_report`
 
-**ایمنی تماس و پیامک:** در نسخه‌ی ۱.۵ به‌صورت پیش‌فرض همیار مخاطب را پیدا می‌کند و مستقیم تماس می‌گیرد یا پیامک می‌فرستد (بدون سؤال اضافه). اگر بخواهی محتاط‌تر باشد، می‌توانی «قبل از تماس تأیید بگیر» یا «قبل از ارسال پیامک تأیید بگیر» را در تنظیمات روشن کنی.
+**ایمنی تماس و پیامک:** از نسخه‌ی ۲.۳.۰ تأیید قبل از تماس و پیامک به‌صورت پیش‌فرض روشن است. همیار ابتدا مخاطب/شماره و متن پیام را پیش‌نمایش می‌کند و فقط پس از پاسخ مثبت صریح در پیام بعدی اقدام می‌کند؛ این تأیید به همان جزئیات متصل است و پس از دو دقیقه منقضی می‌شود.
 
 **دسترسی کامل:** بدون روشن کردن سرویس Accessibility، ابزارهای صفحه‌خوانی خطای «سرویس دسترسی فعال نیست» برمی‌گردانند و مدل به تو می‌گوید چطور روشنش کنی. در برنامه‌های بانکی/پرداخت، پرامپت از مدل می‌خواهد هیچ اقدامی نکند.
 
@@ -296,6 +296,8 @@ java -Dfile.encoding=UTF-8 -cp build\phonetictest PhoneticTest
 - **تأیید امن به‌صورت پیش‌فرض:** تماس و پیامک در نصب‌های جدید و نصب‌های ارتقایافته نیازمند تأیید صریح هستند. تنظیمات قبلی با یک مهاجرت یک‌باره به مقدار امن منتقل می‌شوند.
 - **تأیید عملیات حساس:** پاسخ به اعلان، ویرایش/حذف رویداد تقویم، حذف روتین/ماکرو/یادداشت/حافظه/یادآوری مکانی/کار، لغو آلارم و ارسال درخواست HTTP به سرویس بیرونی پیش از اجرا تأیید می‌گیرند.
 - **گزارش اقدامات دقیق‌تر:** عملیات در انتظار تأیید دیگر به‌عنوان اقدام موفق ثبت نمی‌شود.
+- **ذخیره‌سازی محلی fail-closed:** تمام ستون‌های متنی حساس ChatStore با `encryptStrict()` نوشته می‌شوند؛ مقدارهای متنی قدیمی هنگام باز شدن دیتابیس به‌صورت تدریجی مهاجرت می‌کنند و در صورت خطای Keystore داده‌ی قبلی overwrite نمی‌شود.
+- **مدیریت گفتگو و تنظیمات:** صفحه تنظیمات ناوبری مستقیم بین ۸ دسته دارد و پنجره‌ی گفتگوها از جستجو، شمارنده و کارت‌های تفکیک‌شده پشتیبانی می‌کند.
 - **کنترل ساخت APK:** اسکریپت PowerShell نسخه را از Gradle می‌خواند و برای ساخت Release وجود Keystore معتبر را اجباری می‌کند.
 - **ویزارد مجوزها:** وضعیت انتخاب همیار به‌عنوان دستیار پیش‌فرض از خود اندروید خوانده می‌شود و دیگر همیشه خاموش نمایش داده نمی‌شود.
 - **CI و تست:** GitHub Actions نسخه‌ی جدید Android SDK setup را استفاده می‌کند و تست‌های JVM موجود برای نرمال‌سازی فارسی و تطبیق آوایی نام‌ها را همراه با Lint و ساخت APK اجرا می‌کند.
