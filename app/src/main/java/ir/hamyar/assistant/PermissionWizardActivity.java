@@ -22,6 +22,7 @@ public class PermissionWizardActivity extends Activity {
 
     private LinearLayout container;
     private int reqRuntime = 7401;
+    private static final int REQ_ASSISTANT_ROLE = 7402;
 
     @Override
     protected void attachBaseContext(Context newBase) {
@@ -73,15 +74,28 @@ public class PermissionWizardActivity extends Activity {
         help.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 14));
         container.addView(help);
 
-        // 1) Runtime permissions
+        // 1) Runtime permissions. SMS and call-log requests stay gated until
+        // Android has actually assigned the Assistant role to this app.
         List<String> missing = Ui.missingPermissions(this);
-        addRow(getString(R.string.wizard_runtime), missing.isEmpty(),
-                getString(R.string.wizard_runtime_on),
-                missing.isEmpty() ? "" : getString(R.string.wizard_runtime_missing, Ui.missingLabels(this, missing)),
+        boolean restrictedBlocked = Ui.hasMissingAssistantRestrictedPermissions(this);
+        String runtimeDetails = missing.isEmpty() ? ""
+                : getString(R.string.wizard_runtime_missing, Ui.missingLabels(this, missing));
+        if (restrictedBlocked) {
+            if (!runtimeDetails.isEmpty()) {
+                runtimeDetails += "\n";
+            }
+            runtimeDetails += getString(R.string.wizard_runtime_assistant_required);
+        }
+        addRow(getString(R.string.wizard_runtime), missing.isEmpty() && !restrictedBlocked,
+                getString(R.string.wizard_runtime_on), runtimeDetails,
                 getString(R.string.wizard_open_runtime), new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        Ui.requestMissingPermissions(PermissionWizardActivity.this, reqRuntime);
+                        if (!Ui.missingPermissions(PermissionWizardActivity.this).isEmpty()) {
+                            Ui.requestMissingPermissions(PermissionWizardActivity.this, reqRuntime);
+                        } else if (Ui.hasMissingAssistantRestrictedPermissions(PermissionWizardActivity.this)) {
+                            Ui.requestDefaultAssistant(PermissionWizardActivity.this, REQ_ASSISTANT_ROLE);
+                        }
                     }
                 });
 
@@ -173,7 +187,7 @@ public class PermissionWizardActivity extends Activity {
                 getString(R.string.wizard_open), new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        Ui.openDefaultAssistantSettings(PermissionWizardActivity.this);
+                        Ui.requestDefaultAssistant(PermissionWizardActivity.this, REQ_ASSISTANT_ROLE);
                     }
                 });
 
@@ -232,6 +246,14 @@ public class PermissionWizardActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             blp.topMargin = Ui.dp(this, 10);
             card.addView(b, blp);
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_ASSISTANT_ROLE) {
+            buildUi();
         }
     }
 
