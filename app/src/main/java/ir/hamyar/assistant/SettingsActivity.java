@@ -1055,7 +1055,10 @@ public class SettingsActivity extends Activity {
                                 toast(getString(R.string.settings_restore_failed));
                                 return;
                             }
-                            boolean saved = prefs.setBackupPassword(entered);
+                            // Keep an already configured local passphrase; only adopt the
+                            // imported file's passphrase on a device with no backup password yet.
+                            boolean saved = prefs.getBackupPassword().length() >= 12
+                                    || prefs.setBackupPassword(entered);
                             BackupScheduler.reschedule(SettingsActivity.this);
                             dialog.dismiss();
                             if (!saved) {
