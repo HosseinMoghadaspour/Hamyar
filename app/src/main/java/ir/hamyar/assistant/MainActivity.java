@@ -1399,28 +1399,84 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        int pad = Ui.dp(this, 12);
-        box.setPadding(pad, Ui.dp(this, 4), pad, pad);
+        int pad = Ui.dp(this, 14);
+        box.setPadding(pad, Ui.dp(this, 6), pad, pad);
+
+        final TextView countLabel = new TextView(this);
+        countLabel.setTextColor(Ui.themedColor(this, 0xFF94A3C4));
+        countLabel.setTextSize(12);
+        countLabel.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 8));
+        box.addView(countLabel);
+
+        final EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(14);
+        search.setTextColor(Ui.themedColor(this, 0xFFF4F6FF));
+        search.setHintTextColor(Ui.themedColor(this, 0xFF8491AD));
+        search.setHint(R.string.chats_search_hint);
+        search.setBackgroundResource(R.drawable.bg_input);
+        search.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
+        box.addView(search, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final LinearLayout rowsBox = new LinearLayout(this);
+        rowsBox.setOrientation(LinearLayout.VERTICAL);
+        rowsBox.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         ScrollView scroll = new ScrollView(this);
-        scroll.addView(box);
+        scroll.setFillViewport(false);
+        scroll.addView(rowsBox);
+        box.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(this, 420)));
+
+        final java.util.ArrayList<View> chatRows = new java.util.ArrayList<>();
+        final TextView emptyResults = new TextView(this);
+        emptyResults.setText(R.string.chats_search_empty);
+        emptyResults.setTextColor(Ui.themedColor(this, 0xFF94A3C4));
+        emptyResults.setTextSize(13);
+        emptyResults.setGravity(android.view.Gravity.CENTER);
+        emptyResults.setPadding(Ui.dp(this, 16), Ui.dp(this, 28), Ui.dp(this, 16), Ui.dp(this, 28));
+        emptyResults.setVisibility(View.GONE);
+
         long active = prefs.getActiveChatId();
         for (final ChatStore.ChatItem c : chats) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            row.setBackgroundResource(R.drawable.bg_card);
             row.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            row.setTag(c.title);
+            LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rowParams.bottomMargin = Ui.dp(this, 8);
+            rowsBox.addView(row, rowParams);
+
+            LinearLayout details = new LinearLayout(this);
+            details.setOrientation(LinearLayout.VERTICAL);
+            details.setPadding(Ui.dp(this, 8), Ui.dp(this, 5), Ui.dp(this, 8), Ui.dp(this, 5));
+            LinearLayout.LayoutParams detailsParams = new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            details.setLayoutParams(detailsParams);
 
             TextView title = new TextView(this);
-            String label = (c.id == active ? "● " : "") + (c.pinned ? "📌 " : "") + c.title
-                    + "\n" + (c.messageCount == 0 ? getString(R.string.chats_empty)
-                    : TextUtil.toPersianDigits(String.valueOf(c.messageCount)) + " پیام");
-            title.setText(label);
-            title.setTextColor(c.id == active ? 0xFF9B8CFF : 0xFFF4F6FF);
-            title.setTextSize(15);
-            title.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
-            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            title.setLayoutParams(tlp);
-            title.setOnClickListener(new View.OnClickListener() {
+            title.setText((c.id == active ? "●  " : "") + (c.pinned ? "📌  " : "") + c.title);
+            title.setTextColor(Ui.themedColor(this,
+                    c.id == active ? 0xFFB7A9FF : 0xFFF4F6FF));
+            title.setTextSize(14);
+            title.setMaxLines(2);
+            title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            details.addView(title);
+
+            TextView meta = new TextView(this);
+            String messageCount = c.messageCount == 0 ? getString(R.string.chats_empty)
+                    : TextUtil.toPersianDigits(String.valueOf(c.messageCount)) + " پیام";
+            meta.setText(messageCount + "  ·  " + TextUtil.timeFa(c.updatedAt));
+            meta.setTextColor(Ui.themedColor(this, 0xFF94A3C4));
+            meta.setTextSize(11);
+            meta.setPadding(0, Ui.dp(this, 4), 0, 0);
+            details.addView(meta);
+
+            details.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     openChat(c.id);
@@ -1429,12 +1485,16 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                     }
                 }
             });
-            row.addView(title);
+            row.addView(details);
 
             TextView pin = new TextView(this);
             pin.setText(c.pinned ? "📍" : "📌");
-            pin.setTextSize(18);
-            pin.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            pin.setTextSize(17);
+            pin.setGravity(android.view.Gravity.CENTER);
+            pin.setContentDescription(c.pinned ? getString(R.string.chats_unpinned)
+                    : getString(R.string.chats_pinned));
+            pin.setPadding(Ui.dp(this, 7), Ui.dp(this, 9), Ui.dp(this, 7), Ui.dp(this, 9));
+            pin.setBackgroundResource(R.drawable.bg_icon_button);
             pin.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1447,8 +1507,11 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
 
             TextView rename = new TextView(this);
             rename.setText("✏️");
-            rename.setTextSize(17);
-            rename.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            rename.setTextSize(16);
+            rename.setGravity(android.view.Gravity.CENTER);
+            rename.setContentDescription(getString(R.string.chats_rename));
+            rename.setPadding(Ui.dp(this, 7), Ui.dp(this, 9), Ui.dp(this, 7), Ui.dp(this, 9));
+            rename.setBackgroundResource(R.drawable.bg_icon_button);
             rename.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1459,8 +1522,11 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
 
             TextView del = new TextView(this);
             del.setText("🗑️");
-            del.setTextSize(17);
-            del.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
+            del.setTextSize(16);
+            del.setGravity(android.view.Gravity.CENTER);
+            del.setContentDescription(getString(R.string.chats_delete_title));
+            del.setPadding(Ui.dp(this, 7), Ui.dp(this, 9), Ui.dp(this, 7), Ui.dp(this, 9));
+            del.setBackgroundResource(R.drawable.bg_icon_button);
             del.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -1469,11 +1535,30 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
             });
             row.addView(del);
 
-            box.addView(row);
+            chatRows.add(row);
         }
+        rowsBox.addView(emptyResults);
+
+        updateChatSearchState(search.getText().toString(), chatRows, emptyResults, countLabel, chats.size());
+        search.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateChatSearchState(s == null ? "" : s.toString(),
+                        chatRows, emptyResults, countLabel, chats.size());
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
         chatDialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.chats_title)
-                .setView(scroll)
+                .setView(box)
                 .setPositiveButton(R.string.chats_new, new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface d, int which) {
@@ -1483,6 +1568,26 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                 .setNegativeButton(R.string.chats_close, null)
                 .show();
         FontHelper.apply(chatDialog.getWindow().getDecorView());
+    }
+
+    private void updateChatSearchState(String query, List<View> rows, TextView empty,
+                                       TextView countLabel, int totalCount) {
+        String normalized = TextUtil.normalizeFa(query == null ? "" : query).toLowerCase();
+        int visible = 0;
+        for (View row : rows) {
+            Object value = row.getTag();
+            String title = TextUtil.normalizeFa(value == null ? "" : String.valueOf(value))
+                    .toLowerCase();
+            boolean matches = normalized.isEmpty() || title.contains(normalized);
+            row.setVisibility(matches ? View.VISIBLE : View.GONE);
+            if (matches) {
+                visible++;
+            }
+        }
+        empty.setVisibility(visible == 0 ? View.VISIBLE : View.GONE);
+        countLabel.setText(getString(R.string.chats_search_count,
+                TextUtil.toPersianDigits(String.valueOf(visible)),
+                TextUtil.toPersianDigits(String.valueOf(totalCount))));
     }
 
     private AlertDialog chatDialog;
