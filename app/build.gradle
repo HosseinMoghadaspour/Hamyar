@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId "ir.hamyar.assistant"
         minSdk 23
-        // Intentionally tuned for Android 6-8 (Galaxy J5 Prime runs Android 8.0).
+        // Temporary compatibility pin. Keep minSdk 23; see docs/android-modernization.md before raising targetSdk.
         targetSdk 28
         versionCode 19
         versionName "2.3.0"
