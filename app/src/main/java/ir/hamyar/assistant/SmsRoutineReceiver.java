@@ -12,7 +12,8 @@ public class SmsRoutineReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null
-                || !Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())) {
+                || !Telephony.Sms.Intents.SMS_RECEIVED_ACTION.equals(intent.getAction())
+                || !Ui.has(context, android.Manifest.permission.RECEIVE_SMS)) {
             return;
         }
         try {
