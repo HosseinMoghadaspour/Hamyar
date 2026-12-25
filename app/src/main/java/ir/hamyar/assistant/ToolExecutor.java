@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.SearchManager;
 import android.bluetooth.BluetoothAdapter;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -29,6 +30,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.PersistableBundle;
 import android.os.StatFs;
 import android.provider.AlarmClock;
 import android.provider.CalendarContract;
@@ -3026,7 +3028,15 @@ public class ToolExecutor {
             if (cm == null) {
                 return error("clipboard_failed", "کلیپ‌بورد در دسترس نیست.");
             }
-            cm.setPrimaryClip(ClipData.newPlainText("همیار", text));
+            ClipData clip = ClipData.newPlainText("همیار", text);
+            // Android 13+ displays clipboard previews. Mark assistant-copied content
+            // as sensitive to prevent passwords, codes, and private text leaking there.
+            if (Build.VERSION.SDK_INT >= 24) {
+                PersistableBundle extras = new PersistableBundle();
+                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extras);
+            }
+            cm.setPrimaryClip(clip);
             emit("📋 متن در کلیپ‌بورد کپی شد", "info");
             return ok().put("success", true).put("length", text.length()).toString();
         } catch (Exception e) {
@@ -3867,14 +3877,25 @@ public class ToolExecutor {
     }
 
     private String permissionRequired(String permission, String why) {
-        requestPermission(permission);
+        boolean roleRequired = Ui.requiresDefaultAssistantRole(permission)
+                && !Ui.isDefaultAssistant(ctx);
+        if (!roleRequired) {
+            requestPermission(permission);
+        }
         JSONObject o = new JSONObject();
         try {
             o.put("error", "permission_required");
             o.put("permission", Ui.permissionLabel(ctx, permission));
-            o.put("message", "دسترسی «" + Ui.permissionLabel(ctx, permission) + "» فعال نیست"
-                    + (why == null || why.isEmpty() ? "" : " (" + why + ")")
-                    + ". کاربر باید آن را فعال کند.");
+            if (roleRequired) {
+                o.put("needs_default_assistant", true);
+                o.put("message", "برای دسترسی به «" + Ui.permissionLabel(ctx, permission)
+                        + "» ابتدا باید همیار را در تنظیمات اندروید به‌عنوان دستیار پیش‌فرض انتخاب کنی؛"
+                        + " سپس از ویزارد مجوزها این دسترسی را فعال کن.");
+            } else {
+                o.put("message", "دسترسی «" + Ui.permissionLabel(ctx, permission) + "» فعال نیست"
+                        + (why == null || why.isEmpty() ? "" : " (" + why + ")")
+                        + ". کاربر باید آن را فعال کند.");
+            }
         } catch (Exception ignored) {
         }
         return o.toString();
@@ -3904,7 +3925,7 @@ public class ToolExecutor {
                 if (a.isFinishing() || a.isDestroyed()) {
                     return;
                 }
-                if (!Ui.has(a, permission)) {
+                if (!Ui.has(a, permission) && Ui.canRequestPermission(a, permission)) {
                     try {
                         a.requestPermissions(new String[]{permission}, Ui.REQ_DYNAMIC_PERMISSION);
                     } catch (Exception ignored) {
