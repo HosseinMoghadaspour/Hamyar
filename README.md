@@ -42,7 +42,7 @@
 ## 🚀 راه‌اندازی سریع (برای گوشی)
 
 ### ۱) نصب برنامه
-فایل `dist/Hamyar-2.2.1.apk` یک خروجی آزمایشی قدیمی از نسخه‌ی ۲.۲.۱ و امضاشده با کلید debug است؛ آن را به‌عنوان انتشار رسمی یا نسخه‌ی ۲.۳.۰ استفاده نکن. کد شاخه‌ی توسعه‌ی ۲.۳.۰ باید بعد از موفق شدن CI از بخش Actions به‌صورت artifact دریافت و روی دستگاه آزمایشی نصب شود. برای انتشار عمومی، APK باید با کلید Release اختصاصی امضا شود؛ کلید امضا را هرگز داخل مخزن قرار نده.
+آخرین کد برنامه با نسخه‌ی `2.3.0` روی شاخه‌ی `main` قرار دارد. خروجی Debug برای آزمایش را می‌توان از [artifact اجرای CI روی main](https://github.com/HosseinMoghadaspour/Hamyar/actions/runs/51773981478) دریافت کرد؛ این فایل موقت است و انتشار رسمی محسوب نمی‌شود. صفحه‌ی [GitHub Releases](https://github.com/HosseinMoghadaspour/Hamyar/releases) محل دریافت نسخه‌های رسمی است. انتشار رسمی ۲.۳.۰ پس از ثبت Keystore خصوصی در GitHub Actions Secrets و اجرای tag `v2.3.0` توسط ورک‌فلو Android Release ساخته می‌شود. فایل قدیمی `dist/Hamyar-2.2.1.apk` را نصب یا به‌عنوان نسخه‌ی جدید توزیع نکن. راهنما: [docs/releasing.md](docs/releasing.md).
 
 > در اولین اجرا ممکن است اندروید هشدار «نصب از منابع ناشناس» بدهد؛ چون خودت APK را نصب می‌کنی طبیعی است.
 
@@ -270,6 +270,10 @@ MainActivity ──▶ AiClient.streamChat (/chat/completions, stream=true, tool
 powershell -ExecutionPolicy Bypass -File scripts\build-apk.ps1 -JdkHome "C:\path\to\jdk17" -SdkDir "C:\path\to\Android\Sdk"
 ```
 مراحل اسکریپت: `aapt2 compile` → `aapt2 link` (تولید R.java) → `javac` → `d8` → افزودن `classes.dex` → `zipalign` → `apksigner`. نام و نسخه‌ی APK از `app/build.gradle` خوانده می‌شود و خروجی Debug در `dist/Hamyar-{versionName}.apk` قرار می‌گیرد. اجرای اسکریپت با `-Release` بدون `keystore.properties` معتبر متوقف می‌شود و هرگز خروجی Release را با کلید Debug امضا نمی‌کند.
+
+### انتشار رسمی و دانلود نسخه‌ها
+
+صفحه‌ی [GitHub Releases](https://github.com/HosseinMoghadaspour/Hamyar/releases) فقط برای نسخه‌های رسمی است. artifactهای بخش Actions خروجی‌های موقت CI هستند و نباید به‌جای APK نهایی منتشر شوند. ورک‌فلو `.github/workflows/release.yml` با tagهایی مانند `v2.3.0`، APK را با Keystore خصوصی امضا و پس از بررسی امضا در Releases بارگذاری می‌کند. برای تنظیم secretها و مراحل tagگذاری، [راهنمای انتشار](docs/releasing.md) را بخوان.
 
 ### تست‌های JVM
 ```powershell

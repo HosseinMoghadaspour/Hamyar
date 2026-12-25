@@ -1,0 +1,179 @@
+name: Android Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag to build and publish (for example v2.3.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish signed APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
+
+      - name: Validate release tag and app version
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION_NAME="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]+"([^"]+)".*/\1/p' app/build.gradle | head -n 1)"
+          VERSION_CODE="$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]+([0-9]+).*/\1/p' app/build.gradle | head -n 1)"
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "::error::Could not read versionName/versionCode from app/build.gradle."
+            exit 1
+          fi
+          EXPECTED_TAG="v$VERSION_NAME"
+          if [ "$RELEASE_TAG" != "$EXPECTED_TAG" ]; then
+            echo "::error::Tag $RELEASE_TAG does not match app version $EXPECTED_TAG (versionCode $VERSION_CODE)."
+            exit 1
+          fi
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "Validated $RELEASE_TAG (versionCode $VERSION_CODE)."
+
+      - name: Prepare private release keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Missing repository Actions secret: $name. Add the four ANDROID_KEYSTORE_* secrets before publishing."
+              exit 1
+            fi
+          done
+
+          KEYSTORE_PATH="$RUNNER_TEMP/hamyar-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+
+          echo "HAMYAR_RELEASE_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+          echo "HAMYAR_RELEASE_STORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "HAMYAR_RELEASE_KEY_ALIAS=$ANDROID_KEY_ALIAS" >> "$GITHUB_ENV"
+          if [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            echo "HAMYAR_RELEASE_KEY_PASSWORD=$ANDROID_KEY_PASSWORD" >> "$GITHUB_ENV"
+          else
+            echo "HAMYAR_RELEASE_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          fi
+
+      - name: Run release tests, lint, and signed build
+        run: |
+          chmod +x gradlew
+          ./gradlew clean testReleaseUnitTest lintRelease assembleRelease --no-daemon
+
+      - name: Verify signature and prepare release assets
+        run: |
+          set -euo pipefail
+          APK_SOURCE="app/build/outputs/apk/release/app-release.apk"
+          if [ ! -s "$APK_SOURCE" ]; then
+            echo "::error::Release APK was not produced at $APK_SOURCE."
+            exit 1
+          fi
+
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::Android apksigner was not found."
+            exit 1
+          fi
+          "$APKSIGNER" verify --verbose "$APK_SOURCE"
+
+          mkdir -p dist
+          APK_NAME="Hamyar-$VERSION_NAME-release.apk"
+          cp "$APK_SOURCE" "dist/$APK_NAME"
+          (
+            cd dist
+            sha256sum "$APK_NAME" > SHA256SUMS.txt
+          )
+
+          awk -v version="$VERSION_NAME" '
+            $0 ~ "^##[[:space:]]+" version "([[:space:]]|$)" { found=1; next }
+            found && /^##[[:space:]]/ { exit }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+
+          if [ ! -s release-notes.md ]; then
+            echo "::error::No CHANGELOG.md section found for version $VERSION_NAME."
+            exit 1
+          fi
+
+          cat >> release-notes.md <<'NOTES'
+
+          ---
+
+          **Build details**
+          - Version: VERSION_PLACEHOLDER
+          - Minimum Android: API 23
+          - Target Android: API 28 (Google Play publication requirements are not yet met; see docs/android-modernization.md).
+          - APK signature: verified with the project's private release keystore.
+          - SHA-256: see SHA256SUMS.txt.
+          NOTES
+          sed -i "s/VERSION_PLACEHOLDER/$VERSION_NAME (versionCode $VERSION_CODE)/" release-notes.md
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: hamyar-release-${{ inputs.tag || github.ref_name }}
+          path: |
+            dist/Hamyar-*-release.apk
+            dist/SHA256SUMS.txt
+            release-notes.md
+          if-no-files-found: error
+          retention-days: 90
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          APK="dist/Hamyar-$VERSION_NAME-release.apk"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$APK" dist/SHA256SUMS.txt --clobber
+            gh release edit "$RELEASE_TAG" \
+              --title "همیار نسخه $VERSION_NAME" \
+              --notes-file release-notes.md \
+              --latest
+          else
+            gh release create "$RELEASE_TAG" "$APK" dist/SHA256SUMS.txt \
+              --title "همیار نسخه $VERSION_NAME" \
+              --notes-file release-notes.md \
+              --verify-tag \
+              --latest
+          fi
