@@ -99,11 +99,90 @@ public class ChatStore extends SQLiteOpenHelper {
     }
 
     private static String enc(String s) {
-        return CryptoHelper.encrypt(s == null ? "" : s);
+        // Database content contains private conversation data. Never fall back to plaintext.
+        return CryptoHelper.encryptStrict(s == null ? "" : s);
     }
 
     private static String dec(String s) {
         return CryptoHelper.decrypt(s == null ? "" : s);
+    }
+
+    /**
+     * Migrate old plaintext text columns gradually whenever the database is opened.
+     * Each row is updated only after encryption succeeds, so a temporary Keystore
+     * problem never replaces or destroys the existing plaintext value.
+     */
+    @Override
+    public void onOpen(SQLiteDatabase db) {
+        super.onOpen(db);
+        if (db == null || db.isReadOnly()) {
+            return;
+        }
+        migrateLegacyText(db);
+    }
+
+    private static void migrateLegacyText(SQLiteDatabase db) {
+        final String[][] columns = {
+                {"chats", "title"},
+                {"messages", "content"},
+                {"notes", "text"},
+                {"memories", "content"},
+                {"memories", "category"},
+                {"routines", "name"},
+                {"routines", "trigger_value"},
+                {"routines", "prompt"},
+                {"macros", "name"},
+                {"macros", "steps"},
+                {"macros", "steps_json"},
+                {"alarms", "label"},
+                {"actions", "args"},
+                {"actions", "result"},
+                {"journal", "content"},
+                {"tasks", "title"}
+        };
+
+        for (String[] column : columns) {
+            Cursor cursor = null;
+            ArrayList<Long> ids = new ArrayList<>();
+            ArrayList<String> values = new ArrayList<>();
+            try {
+                cursor = db.query(column[0], new String[]{"_id", column[1]},
+                        column[1] + " IS NOT NULL AND " + column[1] + " != ''",
+                        null, null, null, "_id ASC");
+                while (cursor.moveToNext()) {
+                    String value = cursor.getString(1);
+                    if (value != null && !value.isEmpty() && !CryptoHelper.isEncrypted(value)) {
+                        ids.add(cursor.getLong(0));
+                        values.add(value);
+                    }
+                }
+            } catch (Exception ignored) {
+                if (cursor != null) {
+                    cursor.close();
+                }
+                continue;
+            } finally {
+                if (cursor != null && !cursor.isClosed()) {
+                    cursor.close();
+                }
+            }
+
+            for (int i = 0; i < ids.size(); i++) {
+                try {
+                    String encrypted = CryptoHelper.encryptStrict(values.get(i));
+                    if (!CryptoHelper.isEncrypted(encrypted)) {
+                        break;
+                    }
+                    ContentValues cv = new ContentValues();
+                    cv.put(column[1], encrypted);
+                    db.update(column[0], cv, "_id = ?",
+                            new String[]{String.valueOf(ids.get(i))});
+                } catch (Exception ignored) {
+                    // Retry remaining plaintext rows on the next database open.
+                    break;
+                }
+            }
+        }
     }
 
     private long activeChatId() {
@@ -157,7 +236,7 @@ public class ChatStore extends SQLiteOpenHelper {
             c = db.rawQuery("SELECT COUNT(*) FROM chats", null);
             if (c.moveToFirst() && c.getInt(0) == 0) {
                 ContentValues cv = new ContentValues();
-                cv.put("title", CryptoHelper.encrypt("گفتگوی اصلی"));
+                cv.put("title", enc("گفتگوی اصلی"));
                 cv.put("pinned", 0);
                 long now = System.currentTimeMillis();
                 cv.put("created_at", now);
@@ -372,19 +451,29 @@ public class ChatStore extends SQLiteOpenHelper {
     }
 
     public synchronized long insert(Message m) {
-        SQLiteDatabase db = getWritableDatabase();
-        long chatId = activeChatId();
-        ContentValues cv = new ContentValues();
-        cv.put("chat_id", chatId);
-        cv.put("role", m.role);
-        cv.put("content", enc(m.content));
-        cv.put("kind", m.kind == null ? "info" : m.kind);
-        cv.put("created_at", m.createdAt);
-        long id = db.insert("messages", null, cv);
-        m.id = id;
-        trim(db, chatId);
-        touchChat(db, chatId, m);
-        return id;
+        if (m == null) {
+            return -1;
+        }
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            long chatId = activeChatId();
+            ContentValues cv = new ContentValues();
+            cv.put("chat_id", chatId);
+            cv.put("role", m.role);
+            cv.put("content", enc(m.content));
+            cv.put("kind", m.kind == null ? "info" : m.kind);
+            cv.put("created_at", m.createdAt);
+            long id = db.insert("messages", null, cv);
+            m.id = id;
+            if (id > 0) {
+                trim(db, chatId);
+                touchChat(db, chatId, m);
+            }
+            return id;
+        } catch (Exception e) {
+            m.id = -1;
+            return -1;
+        }
     }
 
     private void touchChat(SQLiteDatabase db, long chatId, Message m) {

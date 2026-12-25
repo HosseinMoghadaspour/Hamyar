@@ -56,6 +56,7 @@ public final class AppPrefs {
     private static final String K_WAKE_WORD = "wake_word";
     private static final String K_WAKE_MODEL_WORD = "wake_model_word";
     private static final String K_MIGRATION_V15 = "migration_v15_autonomy";
+    private static final String K_MIGRATION_V23 = "migration_v23_safe_action_confirmations";
     private static final String K_BACKGROUND_ASSISTANT = "background_assistant";
     private static final String K_AUTONOMY_MODE = "autonomy_mode";
     private static final String K_RESPONSE_STYLE = "response_style";
@@ -85,6 +86,7 @@ public final class AppPrefs {
     private static final String K_AUTO_BACKUP_MINUTE = "auto_backup_minute";
     private static final String K_LAST_BACKUP_AT = "last_backup_at";
     private static final String K_LAST_BACKUP_PATH = "last_backup_path";
+    private static final String K_BACKUP_PASSWORD = "backup_password";
     private static final String K_USAGE_REQUESTS = "usage_requests";
     private static final String K_USAGE_CHARS = "usage_chars";
     private static final String K_MORNING_ENABLED = "morning_enabled";
@@ -110,13 +112,67 @@ public final class AppPrefs {
                     .putBoolean(K_MIGRATION_V15, true)
                     .apply();
         }
-        // v1.8: migrate an existing plaintext API key to Android Keystore encryption.
+        // v2.3: make confirmation the safe default for calls and SMS.
+        // This one-time migration also updates existing installations that previously
+        // had the v1.5 no-confirmation default. Users can still change either switch later.
+        if (!sp.getBoolean(K_MIGRATION_V23, false)) {
+            sp.edit()
+                    .putBoolean(K_CONFIRM_CALLS, true)
+                    .putBoolean(K_CONFIRM_SMS, true)
+                    .putBoolean(K_MIGRATION_V23, true)
+                    .apply();
+        }
+        // v1.8/v2.3: migrate a legacy plaintext API key using strict encryption.
+        // If encryption fails, remove the plaintext value rather than preserving an exposed secret.
         try {
             String rawKey = sp.getString(K_API_KEY, "");
             if (rawKey != null && !rawKey.isEmpty() && !CryptoHelper.isEncrypted(rawKey)) {
-                sp.edit().putString(K_API_KEY, CryptoHelper.encrypt(rawKey)).apply();
+                String encrypted = CryptoHelper.encryptStrict(rawKey);
+                if (CryptoHelper.isEncrypted(encrypted)) {
+                    sp.edit().putString(K_API_KEY, encrypted).apply();
+                } else {
+                    sp.edit().remove(K_API_KEY).apply();
+                }
             }
         } catch (Exception ignored) {
+            sp.edit().remove(K_API_KEY).apply();
+        }
+
+        // Home Assistant credentials use the same fail-closed migration policy.
+        try {
+            String rawToken = sp.getString(K_HA_TOKEN, "");
+            if (rawToken != null && !rawToken.isEmpty() && !CryptoHelper.isEncrypted(rawToken)) {
+                String encrypted = CryptoHelper.encryptStrict(rawToken);
+                if (CryptoHelper.isEncrypted(encrypted)) {
+                    sp.edit().putString(K_HA_TOKEN, encrypted).apply();
+                } else {
+                    sp.edit().remove(K_HA_TOKEN).apply();
+                }
+            }
+        } catch (Exception ignored) {
+            sp.edit().remove(K_HA_TOKEN).apply();
+        }
+
+        // v2.3: voice and app-lock PINs must never remain plaintext in preferences.
+        migrateStrictSecret(K_VOICE_PIN);
+        migrateStrictSecret(K_APP_LOCK_PIN);
+    }
+
+    private void migrateStrictSecret(String preferenceKey) {
+        try {
+            String raw = sp.getString(preferenceKey, "");
+            if (raw == null || raw.isEmpty() || CryptoHelper.isEncrypted(raw)) {
+                return;
+            }
+            String encrypted = CryptoHelper.encryptStrict(raw);
+            if (CryptoHelper.isEncrypted(encrypted)) {
+                sp.edit().putString(preferenceKey, encrypted).apply();
+            } else {
+                sp.edit().remove(preferenceKey).apply();
+            }
+        } catch (Exception ignored) {
+            // Fail closed rather than retaining a plaintext authentication PIN.
+            sp.edit().remove(preferenceKey).apply();
         }
     }
 
@@ -136,11 +192,27 @@ public final class AppPrefs {
     }
 
     public String getApiKey() {
-        return CryptoHelper.decrypt(sp.getString(K_API_KEY, "")).trim();
+        String stored = sp.getString(K_API_KEY, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        // decrypt() returns the ciphertext on authentication/key errors; never expose it as an API key.
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setApiKey(String v) {
-        sp.edit().putString(K_API_KEY, CryptoHelper.encrypt(v == null ? "" : v.trim())).apply();
+    public boolean setApiKey(String v) {
+        String plain = v == null ? "" : v.trim();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(plain);
+            if (!plain.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_API_KEY, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public String getChatModel() {
@@ -208,7 +280,7 @@ public final class AppPrefs {
     }
 
     public boolean isConfirmCalls() {
-        return sp.getBoolean(K_CONFIRM_CALLS, false);
+        return sp.getBoolean(K_CONFIRM_CALLS, true);
     }
 
     public void setConfirmCalls(boolean v) {
@@ -216,7 +288,7 @@ public final class AppPrefs {
     }
 
     public boolean isConfirmSms() {
-        return sp.getBoolean(K_CONFIRM_SMS, false);
+        return sp.getBoolean(K_CONFIRM_SMS, true);
     }
 
     public void setConfirmSms(boolean v) {
@@ -489,12 +561,26 @@ public final class AppPrefs {
 
     /** Optional voice PIN required before sensitive tools; empty means disabled. */
     public String getVoicePin() {
-        String v = sp.getString(K_VOICE_PIN, "");
-        return v == null ? "" : v.trim();
+        String stored = sp.getString(K_VOICE_PIN, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setVoicePin(String v) {
-        sp.edit().putString(K_VOICE_PIN, v == null ? "" : v.trim()).apply();
+    public boolean setVoicePin(String v) {
+        String pin = v == null ? "" : v.trim();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(pin);
+            if (!pin.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_VOICE_PIN, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public String getHomeAssistantUrl() {
@@ -506,11 +592,26 @@ public final class AppPrefs {
     }
 
     public String getHomeAssistantToken() {
-        return CryptoHelper.decrypt(sp.getString(K_HA_TOKEN, "")).trim();
+        String stored = sp.getString(K_HA_TOKEN, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setHomeAssistantToken(String v) {
-        sp.edit().putString(K_HA_TOKEN, CryptoHelper.encrypt(v == null ? "" : v.trim())).apply();
+    public boolean setHomeAssistantToken(String v) {
+        String plain = v == null ? "" : v.trim();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(plain);
+            if (!plain.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_HA_TOKEN, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** Blocks notifications/SMS/call log/clipboard tools and asks the model not to touch private data. */
@@ -532,12 +633,26 @@ public final class AppPrefs {
 
     /** App lock PIN (empty = disabled). Stored encrypted with Keystore. */
     public String getAppLockPin() {
-        return CryptoHelper.decrypt(sp.getString(K_APP_LOCK_PIN, "")).trim();
+        String stored = sp.getString(K_APP_LOCK_PIN, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String decrypted = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(decrypted) ? "" : decrypted.trim();
     }
 
-    public void setAppLockPin(String v) {
+    public boolean setAppLockPin(String v) {
         String pin = v == null ? "" : v.trim();
-        sp.edit().putString(K_APP_LOCK_PIN, pin.isEmpty() ? "" : CryptoHelper.encrypt(pin)).apply();
+        try {
+            String encrypted = CryptoHelper.encryptStrict(pin);
+            if (!pin.isEmpty() && !CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_APP_LOCK_PIN, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public boolean isAppLockEnabled() {
@@ -634,6 +749,34 @@ public final class AppPrefs {
                 .putLong(K_LAST_BACKUP_AT, when)
                 .putString(K_LAST_BACKUP_PATH, path == null ? "" : path)
                 .apply();
+    }
+
+    /** Backup passphrases are kept only as Android-Keystore ciphertext on this device. */
+    public String getBackupPassword() {
+        String stored = sp.getString(K_BACKUP_PASSWORD, "");
+        if (stored == null || stored.isEmpty() || !CryptoHelper.isEncrypted(stored)) {
+            return "";
+        }
+        String plain = CryptoHelper.decrypt(stored);
+        return CryptoHelper.isEncrypted(plain) ? "" : plain;
+    }
+
+    public boolean setBackupPassword(String value) {
+        String plain = value == null ? "" : value;
+        if (plain.isEmpty()) {
+            sp.edit().remove(K_BACKUP_PASSWORD).apply();
+            return true;
+        }
+        try {
+            String encrypted = CryptoHelper.encryptStrict(plain);
+            if (!CryptoHelper.isEncrypted(encrypted)) {
+                return false;
+            }
+            sp.edit().putString(K_BACKUP_PASSWORD, encrypted).apply();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public int getUsageRequests() {

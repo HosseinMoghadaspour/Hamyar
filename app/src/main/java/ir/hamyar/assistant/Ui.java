@@ -2,6 +2,8 @@ package ir.hamyar.assistant;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.role.RoleManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -226,18 +228,62 @@ public final class Ui {
     }
 
     public static boolean has(Context c, String permission) {
+        if (c == null) {
+            return false;
+        }
+        // Losing the Assistant role immediately disables use of restricted data,
+        // even if Android still reports that the old runtime grant is present.
+        if (requiresDefaultAssistantRole(permission) && !isDefaultAssistant(c)) {
+            return false;
+        }
         if (Build.VERSION.SDK_INT < 23) {
             return true;
         }
         return c.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /**
+     * Google Play restricts SMS and call-log permissions to apps actively acting
+     * as the default SMS, Phone, or Assistant handler. Hamyar only declares the
+     * Assistant capability, so these requests stay blocked until that role is held.
+     */
+    public static boolean requiresDefaultAssistantRole(String permission) {
+        return RestrictedPermissionPolicy.requiresAssistantRole(permission);
+    }
+
+    public static boolean canRequestPermission(Context context, String permission) {
+        return RestrictedPermissionPolicy.canRequest(permission, isDefaultAssistant(context));
+    }
+
+    /** Android 12+ Bluetooth runtime permission is enforced when the app targets API 31+. */
+    public static boolean requiresBluetoothConnectPermission(Context context) {
+        return context != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && context.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.S;
+    }
+
+    public static boolean hasMissingAssistantRestrictedPermissions(Context context) {
+        if (context == null || isDefaultAssistant(context)) {
+            return false;
+        }
+        for (String permission : REQUIRED_PERMISSIONS) {
+            if (requiresDefaultAssistantRole(permission) && !has(context, permission)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static List<String> missingPermissions(Context c) {
         List<String> missing = new ArrayList<>();
         for (String p : REQUIRED_PERMISSIONS) {
-            if (!has(c, p)) {
+            if (!has(c, p) && canRequestPermission(c, p)) {
                 missing.add(p);
             }
+        }
+        if (requiresBluetoothConnectPermission(c)
+                && !has(c, Manifest.permission.BLUETOOTH_CONNECT)) {
+            missing.add(Manifest.permission.BLUETOOTH_CONNECT);
         }
         return missing;
     }
@@ -267,6 +313,9 @@ public final class Ui {
         if (Manifest.permission.ANSWER_PHONE_CALLS.equals(permission)) {
             return c.getString(R.string.perm_answer_calls);
         }
+        if (Manifest.permission.BLUETOOTH_CONNECT.equals(permission)) {
+            return c.getString(R.string.perm_bluetooth);
+        }
         if (Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)
                 || Manifest.permission.ACCESS_COARSE_LOCATION.equals(permission)) {
             return c.getString(R.string.perm_location);
@@ -291,8 +340,11 @@ public final class Ui {
         return TextUtils.join("، ", labels);
     }
 
-    /** Requests all currently missing runtime permissions. Returns true if a request was launched. */
+    /** Requests all currently eligible runtime permissions; restricted permissions are role-gated. */
     public static boolean requestMissingPermissions(Activity activity, int requestCode) {
+        if (activity == null) {
+            return false;
+        }
         List<String> missing = missingPermissions(activity);
         if (missing.isEmpty()) {
             return false;
@@ -384,6 +436,52 @@ public final class Ui {
     public static void openAppDetails(Context c) {
         startSafely(c, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:" + c.getPackageName())), new Intent(Settings.ACTION_SETTINGS));
+    }
+
+    /** Returns whether Hamyar is selected as the system's assistant. */
+    public static boolean isDefaultAssistant(Context c) {
+        if (c == null) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                RoleManager roles = (RoleManager) c.getSystemService(Context.ROLE_SERVICE);
+                if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                    return roles.isRoleHeld(RoleManager.ROLE_ASSISTANT);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            String component = Settings.Secure.getString(c.getContentResolver(), "assistant");
+            if (component == null || component.trim().isEmpty()) {
+                component = Settings.Secure.getString(c.getContentResolver(), "voice_interaction_service");
+            }
+            ComponentName selected = ComponentName.unflattenFromString(component);
+            return selected != null && c.getPackageName().equals(selected.getPackageName());
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    /** Requests the Assistant role directly on Android 10+, with a legacy settings fallback. */
+    public static boolean requestDefaultAssistant(Activity activity, int requestCode) {
+        if (activity == null || isDefaultAssistant(activity)) {
+            return false;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            try {
+                RoleManager roles = (RoleManager) activity.getSystemService(Context.ROLE_SERVICE);
+                if (roles != null && roles.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+                    activity.startActivityForResult(
+                            roles.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), requestCode);
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        openDefaultAssistantSettings(activity);
+        return true;
     }
 
     public static void openDefaultAssistantSettings(Context c) {

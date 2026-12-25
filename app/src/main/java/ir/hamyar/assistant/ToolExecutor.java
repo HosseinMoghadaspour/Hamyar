@@ -6,6 +6,7 @@ import android.app.NotificationManager;
 import android.app.SearchManager;
 import android.bluetooth.BluetoothAdapter;
 import android.content.ClipData;
+import android.content.ClipDescription;
 import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.ContentValues;
@@ -29,6 +30,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.PersistableBundle;
 import android.os.StatFs;
 import android.provider.AlarmClock;
 import android.provider.CalendarContract;
@@ -79,6 +81,14 @@ public class ToolExecutor {
     private final ChatStore notesStore;
     private final Handler main = new Handler(Looper.getMainLooper());
 
+    // One-turn, in-memory approval. A model-supplied confirmed=true is never sufficient
+    // without an explicit affirmative user message after the approval prompt.
+    private static final long APPROVAL_TIMEOUT_MS = 120000L;
+    private String pendingApprovalAction = "";
+    private String pendingApprovalSignature = "";
+    private long pendingApprovalAt = 0L;
+    private boolean pendingApprovalGranted = false;
+
     public ToolExecutor(Activity activity, AppPrefs prefs, Listener listener) {
         this.ctx = activity.getApplicationContext();
         this.activityRef = new WeakReference<>(activity);
@@ -94,10 +104,175 @@ public class ToolExecutor {
         }
     }
 
+    /** Called for every new user turn so an approval is tied to an explicit follow-up. */
+    public synchronized void onUserMessage(String text) {
+        if (pendingApprovalAction.isEmpty()) {
+            return;
+        }
+        if (System.currentTimeMillis() - pendingApprovalAt > APPROVAL_TIMEOUT_MS) {
+            clearPendingApproval();
+            return;
+        }
+        if (isAffirmativeConfirmation(text)) {
+            pendingApprovalGranted = true;
+        } else {
+            // Any other new user message cancels the outstanding approval request.
+            clearPendingApproval();
+        }
+    }
+
+    private static boolean isAffirmativeConfirmation(String text) {
+        String normalized = TextUtil.normalizeFa(text == null ? "" : text)
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[،,.!؟?؛:]+", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return "بله".equals(normalized)
+                || "اره".equals(normalized)
+                || "حتما".equals(normalized)
+                || "باشه".equals(normalized)
+                || "اوکی".equals(normalized)
+                || "اوکیه".equals(normalized)
+                || "تایید".equals(normalized)
+                || "تایید میکنم".equals(normalized)
+                || "بله بفرست".equals(normalized)
+                || "بله ارسال کن".equals(normalized)
+                || "حتما بفرست".equals(normalized)
+                || "انجام بده".equals(normalized)
+                || "انجامش بده".equals(normalized)
+                || "بفرست".equals(normalized)
+                || "ارسال کن".equals(normalized)
+                || "زنگ بزن".equals(normalized)
+                || "تماس بگیر".equals(normalized)
+                || "yes".equals(normalized)
+                || "ok".equals(normalized);
+    }
+
+    private void clearPendingApproval() {
+        pendingApprovalAction = "";
+        pendingApprovalSignature = "";
+        pendingApprovalAt = 0L;
+        pendingApprovalGranted = false;
+    }
+
+
+
     private void emit(String text, String kind) {
         if (listener != null) {
             listener.onEvent(text, kind);
         }
+    }
+
+    private static JSONObject redactSensitiveArgs(JSONObject source, String actionName) {
+        try {
+            JSONObject safe = new JSONObject(source == null ? "{}" : source.toString());
+            redactJsonObject(safe);
+            redactActionPayload(safe, actionName);
+            return safe;
+        } catch (Exception e) {
+            return new JSONObject();
+        }
+    }
+
+    private static String redactSensitiveResult(String source, String actionName) {
+        if (source == null || source.isEmpty()) {
+            return "";
+        }
+        try {
+            JSONObject safe = new JSONObject(source);
+            redactJsonObject(safe);
+            redactActionPayload(safe, actionName);
+            return safe.toString();
+        } catch (Exception ignored) {
+            return TextUtil.truncate(source, 500);
+        }
+    }
+
+    /** Redact private payloads even when they are not credentials or tokens. */
+    private static void redactActionPayload(JSONObject object, String actionName) throws Exception {
+        if (object == null || actionName == null) {
+            return;
+        }
+        if ("send_sms".equals(actionName) || "reply_notification".equals(actionName)) {
+            redactField(object, "message");
+        } else if ("http_request".equals(actionName)) {
+            redactField(object, "body");
+            redactField(object, "data");
+        } else if ("type_text".equals(actionName) || "set_clipboard".equals(actionName)) {
+            redactField(object, "text");
+            redactField(object, "value");
+        } else if ("add_note".equals(actionName) || "save_memory".equals(actionName)
+                || "save_journal".equals(actionName)) {
+            redactField(object, "text");
+            redactField(object, "content");
+        } else if ("add_task".equals(actionName)) {
+            redactField(object, "title");
+            redactField(object, "description");
+        }
+    }
+
+    private static void redactField(JSONObject object, String key) throws Exception {
+        if (object.has(key) && !object.isNull(key)) {
+            object.put(key, "[PRIVATE CONTENT REDACTED]");
+        }
+    }
+
+    private static void redactJsonObject(JSONObject object) throws Exception {
+        List<String> keys = new ArrayList<>();
+        java.util.Iterator<String> iterator = object.keys();
+        while (iterator.hasNext()) {
+            keys.add(iterator.next());
+        }
+        for (String key : keys) {
+            if (isSensitiveLogKey(key)) {
+                object.put(key, "[REDACTED]");
+                continue;
+            }
+            Object value = object.opt(key);
+            if (value instanceof JSONObject) {
+                redactJsonObject((JSONObject) value);
+            } else if (value instanceof JSONArray) {
+                redactJsonArray((JSONArray) value);
+            } else if (value instanceof String && "url".equalsIgnoreCase(key)) {
+                object.put(key, redactUrlSecrets((String) value));
+            }
+        }
+    }
+
+    private static void redactJsonArray(JSONArray array) throws Exception {
+        for (int i = 0; i < array.length(); i++) {
+            Object value = array.opt(i);
+            if (value instanceof JSONObject) {
+                redactJsonObject((JSONObject) value);
+            } else if (value instanceof JSONArray) {
+                redactJsonArray((JSONArray) value);
+            }
+        }
+    }
+
+    private static boolean isSensitiveLogKey(String key) {
+        String normalized = key == null ? "" : key.toLowerCase(Locale.ROOT).replace("-", "_");
+        return normalized.equals("headers")
+                || normalized.equals("authorization")
+                || normalized.equals("voice_pin")
+                || normalized.equals("pin")
+                || normalized.equals("api_key")
+                || normalized.equals("apikey")
+                || normalized.equals("access_token")
+                || normalized.equals("refresh_token")
+                || normalized.equals("token")
+                || normalized.equals("password")
+                || normalized.equals("secret")
+                || normalized.equals("cookie")
+                || normalized.endsWith("_secret")
+                || normalized.endsWith("_password");
+    }
+
+    private static String redactUrlSecrets(String url) {
+        if (url == null || url.isEmpty()) {
+            return url == null ? "" : url;
+        }
+        return url.replaceAll("(?i)(api[_-]?key|access[_-]?token|token|secret|password)=([^&]+)", "$1=[REDACTED]");
     }
 
     public String execute(String name, JSONObject args) {
@@ -114,11 +289,12 @@ public class ToolExecutor {
                     success = false;
                 }
                 if (r.optBoolean("needs_confirmation", false)) {
-                    success = true;
+                    // A pending approval is not a completed device action.
+                    success = false;
                 }
             } catch (Exception ignored) {
             }
-            notesStore.addAction(name, args.toString(), success, result);
+            notesStore.addAction(name, redactSensitiveArgs(args, name).toString(), success, redactSensitiveResult(result, name));
         } catch (Exception ignored) {
         }
         return result;
@@ -145,6 +321,10 @@ public class ToolExecutor {
                 return error("voice_pin_required",
                         "این کار حساس است و رمز صوتی لازم دارد. اول رمز صوتی را از کاربر بپرس و بعد همان ابزار را با voice_pin بفرست.");
             }
+        }
+        String approvalResult = requireUserApproval(name, args);
+        if (approvalResult != null) {
+            return approvalResult;
         }
         try {
             if ("open_app".equals(name)) {
@@ -322,7 +502,7 @@ public class ToolExecutor {
     private static boolean isVoicePinProtected(String name) {
         return "call_contact".equals(name) || "send_sms".equals(name)
                 || "clear_memories".equals(name) || "clear_notes".equals(name)
-                || "delete_macro".equals(name) || "remove_routine".equals(name)
+                || "delete_macro".equals(name) || "run_macro".equals(name) || "remove_routine".equals(name)
                 || "remove_location_reminder".equals(name) || "cancel_alarm".equals(name)
                 || "http_request".equals(name) || "open_settings".equals(name)
                 || "screen_control".equals(name) || "toggle_wifi".equals(name)
@@ -435,6 +615,161 @@ public class ToolExecutor {
                 .put("question", question)
                 .put("next_step", nextStep)
                 .toString();
+    }
+
+    private boolean requiresExplicitConfirmation(String name) {
+        return "call_contact".equals(name) && prefs.isConfirmCalls()
+                || "send_sms".equals(name) && prefs.isConfirmSms()
+                || "reply_notification".equals(name)
+                || "update_calendar_event".equals(name)
+                || "delete_calendar_event".equals(name)
+                || "remove_routine".equals(name)
+                || "delete_macro".equals(name)
+                || "run_macro".equals(name)
+                || "cancel_alarm".equals(name)
+                || "remove_location_reminder".equals(name)
+                || "delete_task".equals(name)
+                || "clear_notes".equals(name)
+                || "clear_memories".equals(name)
+                || "http_request".equals(name);
+    }
+
+    private synchronized String requireUserApproval(String name, JSONObject args) {
+        if (!requiresExplicitConfirmation(name)) {
+            return null;
+        }
+        String signature = approvalSignature(name, args);
+        boolean fresh = !pendingApprovalAction.isEmpty()
+                && System.currentTimeMillis() - pendingApprovalAt <= APPROVAL_TIMEOUT_MS;
+        boolean sameAction = fresh
+                && pendingApprovalAction.equals(name)
+                && pendingApprovalSignature.equals(signature);
+
+        if (args.optBoolean("confirmed", false) && sameAction && pendingApprovalGranted) {
+            clearPendingApproval();
+            return null;
+        }
+
+        if (!sameAction) {
+            pendingApprovalAction = name;
+            pendingApprovalSignature = signature;
+            pendingApprovalAt = System.currentTimeMillis();
+            pendingApprovalGranted = false;
+        }
+        return explicitConfirmation(name, args);
+    }
+
+    private String approvalSignature(String name, JSONObject args) {
+        List<String> keys = new ArrayList<>();
+        java.util.Iterator<String> iterator = args.keys();
+        while (iterator.hasNext()) {
+            String key = iterator.next();
+            if (!"confirmed".equals(key) && !"voice_pin".equals(key)) {
+                keys.add(key);
+            }
+        }
+        java.util.Collections.sort(keys);
+        StringBuilder signature = new StringBuilder(name);
+        for (String key : keys) {
+            signature.append('\n').append(key).append('=').append(String.valueOf(args.opt(key)));
+        }
+        return signature.toString();
+    }
+
+    private String explicitConfirmation(String name, JSONObject args) {
+        String target = args.optString("title", "").trim();
+        if (target.isEmpty()) target = args.optString("name", "").trim();
+        if (target.isEmpty()) target = args.optString("query", "").trim();
+        if (target.isEmpty()) target = args.optString("target", "").trim();
+        if (target.isEmpty()) target = args.optString("recipient", "").trim();
+        if (target.isEmpty()) target = args.optString("url", "").trim();
+
+        if ("call_contact".equals(name) || "send_sms".equals(name)) {
+            String spokenRecipient = "call_contact".equals(name)
+                    ? args.optString("name", "").trim()
+                    : args.optString("recipient", "").trim();
+            if (TextUtil.isPhoneNumber(spokenRecipient)) {
+                target = "شماره " + TextUtil.toPersianDigits(TextUtil.normalizePhone(spokenRecipient));
+            } else if (!spokenRecipient.isEmpty() && Ui.has(ctx, Manifest.permission.READ_CONTACTS)) {
+                try {
+                    List<ContactsHelper.Contact> matches = ContactsHelper.find(ctx, spokenRecipient);
+                    ContactsHelper.Contact best = ContactsHelper.pickUnambiguousBest(matches);
+                    if (best != null) {
+                        target = best.name + " (" + TextUtil.toPersianDigits(best.number) + ")";
+                    } else if (!matches.isEmpty()) {
+                        StringBuilder candidates = new StringBuilder("چند مخاطب: ");
+                        int shown = Math.min(3, matches.size());
+                        for (int i = 0; i < shown; i++) {
+                            if (i > 0) candidates.append("، ");
+                            ContactsHelper.Contact candidate = matches.get(i);
+                            candidates.append(candidate.name).append(" ")
+                                    .append(TextUtil.toPersianDigits(candidate.number));
+                        }
+                        target = candidates.toString();
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        String label;
+        if ("reply_notification".equals(name)) label = "این پاسخ را ارسال کنم";
+        else if ("call_contact".equals(name)) label = "با این مخاطب تماس بگیرم";
+        else if ("send_sms".equals(name)) label = "این پیامک را ارسال کنم";
+        else if ("update_calendar_event".equals(name)) label = "این رویداد را ویرایش کنم";
+        else if ("delete_calendar_event".equals(name)) label = "این رویداد را حذف کنم";
+        else if ("remove_routine".equals(name)) label = "این روتین را حذف کنم";
+        else if ("delete_macro".equals(name)) label = "این ماکرو را حذف کنم";
+        else if ("run_macro".equals(name)) label = "این ماکرو را اجرا کنم";
+        else if ("cancel_alarm".equals(name)) label = "این آلارم یا تایمر را لغو کنم";
+        else if ("remove_location_reminder".equals(name)) label = "این یادآوری مکانی را حذف کنم";
+        else if ("clear_notes".equals(name)) label = "همه‌ی یادداشت‌ها را پاک کنم";
+        else if ("clear_memories".equals(name)) label = "کل حافظه‌ی ذخیره‌شده را پاک کنم";
+        else if ("http_request".equals(name)) label = "این درخواست را به سرویس بیرونی ارسال کنم";
+        else if ("delete_task".equals(name)) label = "این کار را حذف کنم";
+        else label = "این عملیات را انجام دهم";
+
+        StringBuilder question = new StringBuilder(label);
+        if (!target.isEmpty()) question.append(" («").append(TextUtil.truncate(target, 70)).append("»)");
+        if ("reply_notification".equals(name) || "send_sms".equals(name)) {
+            String message = args.optString("message", "").trim();
+            if (!message.isEmpty()) question.append(": «").append(TextUtil.truncate(message, 140)).append("»");
+        } else if ("run_macro".equals(name)) {
+            ChatStore.Macro macro = notesStore.findMacro(target);
+            if (macro != null && macro.stepsJson != null && !macro.stepsJson.trim().isEmpty()) {
+                try {
+                    question.append(" (")
+                            .append(TextUtil.toPersianDigits(String.valueOf(new JSONArray(macro.stepsJson).length())))
+                            .append(" مرحله‌ی ضبط‌شده)");
+                } catch (Exception ignored) {
+                }
+            }
+        } else if ("http_request".equals(name)) {
+            String method = args.optString("method", "GET").trim().toUpperCase(Locale.ROOT);
+            question.append(" (").append(method).append(")");
+            String url = args.optString("url", "").trim();
+            if (!url.isEmpty()) question.append(" ").append(TextUtil.truncate(url, 120));
+            String body = args.optString("body", args.optString("data", "")).trim();
+            if (!body.isEmpty()) question.append(" — داده: «").append(TextUtil.truncate(body, 180)).append("»");
+        } else if ("update_calendar_event".equals(name)) {
+            try {
+                JSONObject details = new JSONObject(args.toString());
+                details.remove("confirmed");
+                details.remove("voice_pin");
+                question.append(" — تغییرات: ").append(TextUtil.truncate(details.toString(), 240));
+            } catch (Exception ignored) {
+            }
+        }
+        question.append("؟");
+        try {
+            return new JSONObject()
+                    .put("needs_confirmation", true)
+                    .put("question", question.toString())
+                    .put("next_step", "فقط اگر کاربر در پیام بعدی صریحاً پاسخ مثبت داد، همین ابزار را با همان آرگومان‌ها و confirmed=true دوباره فراخوانی کن. درخواست اولیه یا سکوت، تأیید محسوب نمی‌شود.")
+                    .toString();
+        } catch (Exception e) {
+            return error("confirmation_required", "برای ادامه‌ی این عملیات باید ابتدا از کاربر تأیید صریح بگیری.");
+        }
     }
 
     private String placeCall(String number, String displayName) throws Exception {
@@ -945,8 +1280,11 @@ public class ToolExecutor {
         }
         try {
             BluetoothAdapter ba = BluetoothAdapter.getDefaultAdapter();
-            if (ba != null) {
+            if (ba != null && (!Ui.requiresBluetoothConnectPermission(ctx)
+                    || Ui.has(ctx, Manifest.permission.BLUETOOTH_CONNECT))) {
                 out.put("bluetooth_enabled", ba.isEnabled());
+            } else if (ba != null) {
+                out.put("bluetooth_permission_required", true);
             }
         } catch (Exception ignored) {
         }
@@ -1668,6 +2006,36 @@ public class ToolExecutor {
             if (ba == null) {
                 return error("bluetooth_failed", "این گوشی بلوتوث ندارد.");
             }
+
+            if (Ui.requiresBluetoothConnectPermission(ctx)
+                    && !Ui.has(ctx, Manifest.permission.BLUETOOTH_CONNECT)) {
+                return permissionRequired(Manifest.permission.BLUETOOTH_CONNECT, "برای بررسی وضعیت بلوتوث");
+            }
+
+            // Android 13+ no longer lets ordinary apps toggle the adapter directly
+            // when targeting API 33+. Ask the system to enable it, or send the user
+            // to Bluetooth Settings to disable it. Never report success before consent.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                    && ctx.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.TIRAMISU) {
+                Intent systemIntent = on
+                        ? new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE)
+                        : new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                systemIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (systemIntent.resolveActivity(ctx.getPackageManager()) == null) {
+                    return error("bluetooth_failed", "صفحه‌ی کنترل بلوتوث در این گوشی در دسترس نیست.");
+                }
+                ctx.startActivity(systemIntent);
+                JSONObject result = new JSONObject();
+                result.put("success", false);
+                result.put("requires_user_action", true);
+                result.put("requested_on", on);
+                result.put("message", on
+                        ? "درخواست سیستمی روشن‌کردن بلوتوث باز شد؛ کاربر باید آن را تأیید کند."
+                        : "تنظیمات بلوتوث باز شد؛ کاربر باید آن را خاموش کند.");
+                emit("🔵 برای تغییر بلوتوث تأیید کاربر لازم است", "info");
+                return result.toString();
+            }
+
             if (on && !ba.isEnabled()) {
                 boolean changed = ba.enable();
                 if (!changed) {
@@ -2693,7 +3061,15 @@ public class ToolExecutor {
             if (cm == null) {
                 return error("clipboard_failed", "کلیپ‌بورد در دسترس نیست.");
             }
-            cm.setPrimaryClip(ClipData.newPlainText("همیار", text));
+            ClipData clip = ClipData.newPlainText("همیار", text);
+            // Android 13+ displays clipboard previews. Mark assistant-copied content
+            // as sensitive to prevent passwords, codes, and private text leaking there.
+            if (Build.VERSION.SDK_INT >= 24) {
+                PersistableBundle extras = new PersistableBundle();
+                extras.putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true);
+                clip.getDescription().setExtras(extras);
+            }
+            cm.setPrimaryClip(clip);
             emit("📋 متن در کلیپ‌بورد کپی شد", "info");
             return ok().put("success", true).put("length", text.length()).toString();
         } catch (Exception e) {
@@ -3534,14 +3910,25 @@ public class ToolExecutor {
     }
 
     private String permissionRequired(String permission, String why) {
-        requestPermission(permission);
+        boolean roleRequired = Ui.requiresDefaultAssistantRole(permission)
+                && !Ui.isDefaultAssistant(ctx);
+        if (!roleRequired) {
+            requestPermission(permission);
+        }
         JSONObject o = new JSONObject();
         try {
             o.put("error", "permission_required");
             o.put("permission", Ui.permissionLabel(ctx, permission));
-            o.put("message", "دسترسی «" + Ui.permissionLabel(ctx, permission) + "» فعال نیست"
-                    + (why == null || why.isEmpty() ? "" : " (" + why + ")")
-                    + ". کاربر باید آن را فعال کند.");
+            if (roleRequired) {
+                o.put("needs_default_assistant", true);
+                o.put("message", "برای دسترسی به «" + Ui.permissionLabel(ctx, permission)
+                        + "» ابتدا باید همیار را در تنظیمات اندروید به‌عنوان دستیار پیش‌فرض انتخاب کنی؛"
+                        + " سپس از ویزارد مجوزها این دسترسی را فعال کن.");
+            } else {
+                o.put("message", "دسترسی «" + Ui.permissionLabel(ctx, permission) + "» فعال نیست"
+                        + (why == null || why.isEmpty() ? "" : " (" + why + ")")
+                        + ". کاربر باید آن را فعال کند.");
+            }
         } catch (Exception ignored) {
         }
         return o.toString();
@@ -3571,7 +3958,7 @@ public class ToolExecutor {
                 if (a.isFinishing() || a.isDestroyed()) {
                     return;
                 }
-                if (!Ui.has(a, permission)) {
+                if (!Ui.has(a, permission) && Ui.canRequestPermission(a, permission)) {
                     try {
                         a.requestPermissions(new String[]{permission}, Ui.REQ_DYNAMIC_PERMISSION);
                     } catch (Exception ignored) {

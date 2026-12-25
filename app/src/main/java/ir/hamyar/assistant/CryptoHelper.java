@@ -12,8 +12,8 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
 /**
- * Encrypts small secrets (the API key) with an AES/GCM key stored in Android Keystore.
- * Falls back to the original value if Keystore is unavailable so the app never breaks.
+ * AES/GCM helpers backed by Android Keystore.
+ * All encryption entry points fail closed; plaintext is never returned as a fallback.
  */
 public final class CryptoHelper {
 
@@ -30,7 +30,11 @@ public final class CryptoHelper {
         return value != null && value.startsWith(PREFIX);
     }
 
-    public static String encrypt(String plain) {
+    /**
+     * Strict encryption for credentials: never returns plaintext on failure.
+     * Callers must handle the exception and must not persist the original secret.
+     */
+    public static String encryptStrict(String plain) {
         if (plain == null || plain.isEmpty()) {
             return "";
         }
@@ -45,9 +49,17 @@ public final class CryptoHelper {
             byte[] ct = cipher.doFinal(plain.getBytes("UTF-8"));
             return PREFIX + Base64.encodeToString(iv, Base64.NO_WRAP)
                     + ":" + Base64.encodeToString(ct, Base64.NO_WRAP);
-        } catch (Throwable t) {
-            return plain;
+        } catch (Exception e) {
+            throw new IllegalStateException("Android Keystore encryption failed", e);
         }
+    }
+
+    /**
+     * Compatibility alias. All writes now fail closed; plaintext fallback is never allowed.
+     */
+    @Deprecated
+    public static String encrypt(String plain) {
+        return encryptStrict(plain);
     }
 
     public static String decrypt(String stored) {
@@ -58,7 +70,7 @@ public final class CryptoHelper {
             String body = stored.substring(PREFIX.length());
             int sep = body.indexOf(':');
             if (sep <= 0) {
-                return stored;
+                return "";
             }
             byte[] iv = Base64.decode(body.substring(0, sep), Base64.NO_WRAP);
             byte[] ct = Base64.decode(body.substring(sep + 1), Base64.NO_WRAP);
@@ -68,7 +80,8 @@ public final class CryptoHelper {
             byte[] pt = cipher.doFinal(ct);
             return new String(pt, "UTF-8");
         } catch (Throwable t) {
-            return stored;
+            // Never surface ciphertext as if it were the original private text.
+            return "";
         }
     }
 

@@ -2,8 +2,10 @@ package ir.hamyar.assistant;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.TimePickerDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,11 +13,14 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
+import android.text.InputType;
 import android.text.method.PasswordTransformationMethod;
 import android.view.View;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.TimePicker;
@@ -27,6 +32,10 @@ import java.util.concurrent.Executors;
 
 /** All configuration in one scrollable screen: provider, models, voice, permissions, bubble. */
 public class SettingsActivity extends Activity {
+
+    private interface BackupPasswordCallback {
+        void onPasswordReady(String password);
+    }
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -81,6 +90,9 @@ public class SettingsActivity extends Activity {
     private TextView backupBtn;
     private TextView restoreBtn;
     private TextView saveBackupBtn;
+    private TextView backupPasswordBtn;
+    private TextView backupPasswordStatus;
+    private String pendingBackupPassword = "";
     private static final int REQ_RESTORE = 7301;
     private static final int REQ_SCREEN_CAPTURE = 7302;
     private static final int REQ_SAVE_BACKUP = 7303;
@@ -142,6 +154,8 @@ public class SettingsActivity extends Activity {
     private TextView dndAccessBtn;
     private TextView saveBtn;
     private TextView saveTopBtn;
+    private ScrollView settingsScroll;
+    private TextView[] settingsNavViews;
 
     private TextView[] presetViews;
     private TextView[] reasoningViews;
@@ -174,6 +188,7 @@ public class SettingsActivity extends Activity {
         try {
             prefs = AppPrefs.get(this);
             bindViews();
+            bindSettingsNavigation();
             initPresets();
             initReasoningChips();
             initStyleChips();
@@ -184,6 +199,88 @@ public class SettingsActivity extends Activity {
             uiBroken = true;
             CrashReport.showErrorScreen(this, t, "SettingsActivity.onCreate (init)");
         }
+    }
+
+    private void bindSettingsNavigation() {
+        settingsScroll = (ScrollView) findViewById(R.id.settingsScroll);
+        final int[] navIds = {
+                R.id.settingsNavApi,
+                R.id.settingsNavVoice,
+                R.id.settingsNavWake,
+                R.id.settingsNavMorning,
+                R.id.settingsNavMemory,
+                R.id.settingsNavModes,
+                R.id.settingsNavAccess,
+                R.id.settingsNavAbout
+        };
+        final int[] sectionIds = {
+                R.id.settingsCardApi,
+                R.id.settingsCardVoice,
+                R.id.settingsCardWake,
+                R.id.settingsCardMorning,
+                R.id.settingsCardMemory,
+                R.id.settingsCardModes,
+                R.id.settingsCardAccess,
+                R.id.settingsCardAbout
+        };
+        settingsNavViews = new TextView[navIds.length];
+        for (int i = 0; i < navIds.length; i++) {
+            settingsNavViews[i] = (TextView) findViewById(navIds[i]);
+            final int index = i;
+            final int sectionId = sectionIds[i];
+            if (settingsNavViews[i] != null) {
+                settingsNavViews[i].setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        setSettingsNavigationSelection(index);
+                        scrollToSettingsSection(sectionId);
+                    }
+                });
+            }
+        }
+        setSettingsNavigationSelection(0);
+    }
+
+    private void setSettingsNavigationSelection(int selectedIndex) {
+        if (settingsNavViews == null) {
+            return;
+        }
+        for (int i = 0; i < settingsNavViews.length; i++) {
+            TextView chip = settingsNavViews[i];
+            if (chip == null) {
+                continue;
+            }
+            boolean selected = i == selectedIndex;
+            chip.setBackgroundResource(selected
+                    ? R.drawable.bg_chip_selected : R.drawable.bg_chip);
+            chip.setTextColor(getResources().getColor(
+                    selected ? R.color.hamyar_white : R.color.hamyar_muted));
+        }
+    }
+
+    private void scrollToSettingsSection(final int sectionId) {
+        if (settingsScroll == null) {
+            return;
+        }
+        final View target = findViewById(sectionId);
+        if (target == null) {
+            return;
+        }
+        settingsScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                int y = 0;
+                View current = target;
+                while (current != null && current != settingsScroll) {
+                    y += current.getTop();
+                    if (!(current.getParent() instanceof View)) {
+                        break;
+                    }
+                    current = (View) current.getParent();
+                }
+                settingsScroll.smoothScrollTo(0, Math.max(0, y - Ui.dp(SettingsActivity.this, 8)));
+            }
+        });
     }
 
     private void bindViews() {
@@ -223,6 +320,8 @@ public class SettingsActivity extends Activity {
         backupBtn = (TextView) findViewById(R.id.backupBtn);
         restoreBtn = (TextView) findViewById(R.id.restoreBtn);
         saveBackupBtn = (TextView) findViewById(R.id.saveBackupBtn);
+        backupPasswordBtn = (TextView) findViewById(R.id.backupPasswordBtn);
+        backupPasswordStatus = (TextView) findViewById(R.id.backupPasswordStatus);
         autoBackupEnabled = (Switch) findViewById(R.id.autoBackupEnabled);
         autoBackupTime = (TextView) findViewById(R.id.autoBackupTime);
         backupStatus = (TextView) findViewById(R.id.backupStatus);
@@ -415,7 +514,10 @@ public class SettingsActivity extends Activity {
         appLockPin.setText(prefs.getAppLockPin());
         haUrl.setText(prefs.getHomeAssistantUrl());
         haToken.setText(prefs.getHomeAssistantToken());
-        autoBackupEnabled.setChecked(prefs.isAutoBackupEnabled());
+        boolean hasBackupPassword = prefs.getBackupPassword().length() >= 12;
+        autoBackupEnabled.setChecked(prefs.isAutoBackupEnabled() && hasBackupPassword);
+        autoBackupEnabled.setEnabled(hasBackupPassword);
+        updateBackupPasswordStatus();
         autoBackupHour = prefs.getAutoBackupHour();
         autoBackupMinute = prefs.getAutoBackupMinute();
         updateAutoBackupTimeLabel();
@@ -613,18 +715,31 @@ public class SettingsActivity extends Activity {
                 openRestorePicker();
             }
         });
+        backupPasswordBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showBackupPasswordDialog(null);
+            }
+        });
         saveBackupBtn.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                try {
-                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                    i.addCategory(Intent.CATEGORY_OPENABLE);
-                    i.setType("application/json");
-                    i.putExtra(Intent.EXTRA_TITLE, "hamyar-backup.json");
-                    startActivityForResult(i, REQ_SAVE_BACKUP);
-                } catch (Exception e) {
-                    toast(getString(R.string.settings_restore_failed));
-                }
+                requestBackupPassword(new BackupPasswordCallback() {
+                    @Override
+                    public void onPasswordReady(String password) {
+                        pendingBackupPassword = password;
+                        try {
+                            Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                            i.addCategory(Intent.CATEGORY_OPENABLE);
+                            i.setType("application/json");
+                            i.putExtra(Intent.EXTRA_TITLE, "hamyar-backup.hbk");
+                            startActivityForResult(i, REQ_SAVE_BACKUP);
+                        } catch (Exception e) {
+                            pendingBackupPassword = "";
+                            toast(getString(R.string.settings_restore_failed));
+                        }
+                    }
+                });
             }
         });
         autoBackupTime.setOnClickListener(new View.OnClickListener() {
@@ -776,7 +891,6 @@ public class SettingsActivity extends Activity {
             return;
         }
         if (requestCode == REQ_VOICE_SETUP) {
-            // Returning from enrollment: reflect the real wake state and fresh model status.
             wakeEnabled.setChecked(prefs.isWakeEnabled());
             refreshStatusViews();
         } else if (requestCode == REQ_RESTORE && data != null && data.getData() != null) {
@@ -786,33 +900,179 @@ public class SettingsActivity extends Activity {
                 ScreenCaptureService.start(this, resultCode, data);
             }
             refreshStatusViews();
-        } else if (requestCode == REQ_SAVE_BACKUP && resultCode == RESULT_OK && data != null && data.getData() != null) {
+        } else if (requestCode == REQ_SAVE_BACKUP) {
             try {
-                String json = BackupHelper.exportJson(this);
-                java.io.OutputStream os = getContentResolver().openOutputStream(data.getData());
-                if (os != null) {
-                    os.write(json.getBytes("UTF-8"));
-                    os.flush();
-                    os.close();
+                if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                    if (pendingBackupPassword.length() < 12) {
+                        throw new IllegalStateException("Backup password is not available");
+                    }
+                    String payload = BackupHelper.exportEncrypted(this, pendingBackupPassword);
+                    java.io.OutputStream os = getContentResolver().openOutputStream(data.getData());
+                    if (os == null) {
+                        throw new IllegalStateException("Could not open backup destination");
+                    }
+                    try {
+                        os.write(payload.getBytes("UTF-8"));
+                        os.flush();
+                    } finally {
+                        os.close();
+                    }
+                    toast(getString(R.string.settings_backup_done));
                 }
-                toast(getString(R.string.settings_backup_done));
             } catch (Exception e) {
                 toast(getString(R.string.settings_restore_failed));
+            } finally {
+                pendingBackupPassword = "";
             }
         }
     }
 
     private void exportBackup() {
-        try {
-            String json = BackupHelper.exportJson(this);
-            Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("application/json");
-            send.putExtra(Intent.EXTRA_SUBJECT, "پشتیبان همیار");
-            send.putExtra(Intent.EXTRA_TEXT, json);
-            startActivity(Intent.createChooser(send, getString(R.string.settings_backup)));
-        } catch (Exception e) {
-            toast(getString(R.string.settings_restore_failed));
+        requestBackupPassword(new BackupPasswordCallback() {
+            @Override
+            public void onPasswordReady(String password) {
+                try {
+                    String payload = BackupHelper.exportEncrypted(SettingsActivity.this, password);
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("application/json");
+                    send.putExtra(Intent.EXTRA_SUBJECT, "پشتیبان رمزگذاری‌شده‌ی همیار");
+                    send.putExtra(Intent.EXTRA_TEXT, payload);
+                    startActivity(Intent.createChooser(send, getString(R.string.settings_backup)));
+                } catch (Exception e) {
+                    toast(getString(R.string.settings_restore_failed));
+                }
+            }
+        });
+    }
+
+    private void requestBackupPassword(BackupPasswordCallback callback) {
+        String password = prefs == null ? "" : prefs.getBackupPassword();
+        if (password.length() >= 12) {
+            callback.onPasswordReady(password);
+        } else {
+            showBackupPasswordDialog(callback);
         }
+    }
+
+    private void showBackupPasswordDialog(final BackupPasswordCallback callback) {
+        final EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setTransformationMethod(PasswordTransformationMethod.getInstance());
+        password.setHint(R.string.settings_backup_password_hint);
+
+        final EditText repeat = new EditText(this);
+        repeat.setSingleLine(true);
+        repeat.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        repeat.setTransformationMethod(PasswordTransformationMethod.getInstance());
+        repeat.setHint(R.string.settings_backup_password_repeat_hint);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = (int) (20 * getResources().getDisplayMetrics().density + 0.5f);
+        content.setPadding(padding, padding / 2, padding, 0);
+        content.addView(password, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        content.addView(repeat, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.settings_backup_password_title)
+                .setMessage(R.string.settings_backup_password_help)
+                .setView(content)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String first = password.getText().toString();
+                        String second = repeat.getText().toString();
+                        if (first.length() < 12 || first.length() > 256) {
+                            toast(getString(R.string.settings_backup_password_too_short));
+                            return;
+                        }
+                        if (!first.equals(second)) {
+                            toast(getString(R.string.settings_backup_password_mismatch));
+                            return;
+                        }
+                        if (!prefs.setBackupPassword(first)) {
+                            toast(getString(R.string.settings_backup_password_save_failed));
+                            return;
+                        }
+                        updateBackupPasswordStatus();
+                        autoBackupEnabled.setChecked(prefs.isAutoBackupEnabled());
+                        BackupScheduler.reschedule(SettingsActivity.this);
+                        dialog.dismiss();
+                        toast(getString(R.string.settings_backup_password_saved));
+                        if (callback != null) {
+                            callback.onPasswordReady(first);
+                        }
+                    }
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void showRestorePasswordDialog(final String payload) {
+        final EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        password.setTransformationMethod(PasswordTransformationMethod.getInstance());
+        password.setHint(R.string.settings_backup_restore_password_hint);
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int padding = (int) (20 * getResources().getDisplayMetrics().density + 0.5f);
+        content.setPadding(padding, padding / 2, padding, 0);
+        content.addView(password, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.settings_backup_restore_password_title)
+                .setView(content)
+                .setPositiveButton(android.R.string.ok, null)
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override
+            public void onShow(DialogInterface d) {
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        String entered = password.getText().toString();
+                        if (entered.length() < 12 || entered.length() > 256) {
+                            toast(getString(R.string.settings_backup_password_too_short));
+                            return;
+                        }
+                        try {
+                            boolean ok = BackupHelper.importBackup(SettingsActivity.this, payload, entered);
+                            if (!ok) {
+                                toast(getString(R.string.settings_restore_failed));
+                                return;
+                            }
+                            // Keep an already configured local passphrase; only adopt the
+                            // imported file's passphrase on a device with no backup password yet.
+                            boolean saved = prefs.getBackupPassword().length() >= 12
+                                    || prefs.setBackupPassword(entered);
+                            BackupScheduler.reschedule(SettingsActivity.this);
+                            dialog.dismiss();
+                            if (!saved) {
+                                toast(getString(R.string.settings_backup_password_save_failed));
+                            }
+                            onBackupRestoreComplete();
+                        } catch (Exception e) {
+                            toast(getString(R.string.settings_backup_wrong_password));
+                        }
+                    }
+                });
+            }
+        });
+        dialog.show();
     }
 
     private void openRestorePicker() {
@@ -827,31 +1087,90 @@ public class SettingsActivity extends Activity {
     }
 
     private void restoreBackup(Uri uri) {
+        String payload;
+        java.io.InputStream in = null;
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         try {
-            java.io.InputStream in = getContentResolver().openInputStream(uri);
+            in = getContentResolver().openInputStream(uri);
             if (in == null) {
-                toast(getString(R.string.settings_restore_failed));
-                return;
+                throw new IllegalStateException("Could not open backup file");
             }
-            java.io.BufferedReader reader = new java.io.BufferedReader(
-                    new java.io.InputStreamReader(in, "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line).append('\n');
+            byte[] buffer = new byte[8192];
+            int read;
+            int total = 0;
+            while ((read = in.read(buffer)) != -1) {
+                total += read;
+                if (total > BackupHelper.MAX_BACKUP_CHARS) {
+                    throw new IllegalArgumentException("Backup file is too large");
+                }
+                out.write(buffer, 0, read);
             }
-            reader.close();
-            in.close();
-            boolean ok = BackupHelper.importJson(this, sb.toString());
-            if (ok) {
-                toast(getString(R.string.settings_restore_done));
-                loadValues();
-                refreshStatusViews();
-            } else {
-                toast(getString(R.string.settings_restore_failed));
-            }
+            payload = out.toString("UTF-8");
         } catch (Exception e) {
             toast(getString(R.string.settings_restore_failed));
+            return;
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Exception ignored) {
+            }
+            try {
+                out.close();
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (BackupHelper.isEncryptedBackup(payload)) {
+            showRestorePasswordDialog(payload);
+            return;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.settings_backup_legacy_title)
+                .setMessage(R.string.settings_backup_legacy_message)
+                .setPositiveButton(R.string.settings_backup_legacy_import,
+                        new DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(DialogInterface dialog, int which) {
+                                try {
+                                    if (BackupHelper.importBackup(SettingsActivity.this, payload, "")) {
+                                        onBackupRestoreComplete();
+                                    } else {
+                                        toast(getString(R.string.settings_restore_failed));
+                                    }
+                                } catch (Exception e) {
+                                    toast(getString(R.string.settings_restore_failed));
+                                }
+                            }
+                        })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void onBackupRestoreComplete() {
+        toast(getString(R.string.settings_restore_done));
+        loadValues();
+        refreshStatusViews();
+    }
+
+    private void updateBackupPasswordStatus() {
+        if (prefs == null) {
+            return;
+        }
+        boolean configured = prefs.getBackupPassword().length() >= 12;
+        if (backupPasswordStatus != null) {
+            backupPasswordStatus.setText(configured
+                    ? R.string.settings_backup_password_status_set
+                    : R.string.settings_backup_password_status_missing);
+            backupPasswordStatus.setTextColor(configured ? 0xFF34D399 : 0xFFFBBF24);
+        }
+        if (autoBackupEnabled != null) {
+            autoBackupEnabled.setEnabled(configured);
+            if (!configured) {
+                autoBackupEnabled.setChecked(false);
+            }
         }
     }
 
@@ -992,6 +1311,7 @@ public class SettingsActivity extends Activity {
             }
             usageStatus.setText(usage);
         }
+        updateBackupPasswordStatus();
         if (backupStatus != null) {
             long last = prefs.getLastBackupAt();
             if (last > 0) {
@@ -1248,8 +1568,23 @@ public class SettingsActivity extends Activity {
         url = AiClient.normalizeBaseUrl(url);
         baseUrl.setText(url);
 
+        if (!prefs.setApiKey(key)) {
+            toast("رمزگذاری امن کلید API ممکن نشد. تنظیمات Keystore گوشی را بررسی کن و دوباره تلاش کن.");
+            return;
+        }
+        if (!prefs.setHomeAssistantToken(haToken.getText().toString().trim())) {
+            toast("رمزگذاری امن توکن Home Assistant ممکن نشد. تنظیمات Keystore گوشی را بررسی کن.");
+            return;
+        }
+        if (!prefs.setVoicePin(TextUtil.normalizeDigits(voicePin.getText().toString().trim()))) {
+            toast("ذخیره‌ی امن رمز صوتی ممکن نشد. تنظیمات Keystore گوشی را بررسی کن.");
+            return;
+        }
+        if (!prefs.setAppLockPin(TextUtil.normalizeDigits(appLockPin.getText().toString().trim()))) {
+            toast("ذخیره‌ی امن رمز قفل برنامه ممکن نشد. تنظیمات Keystore گوشی را بررسی کن.");
+            return;
+        }
         prefs.setBaseUrl(url);
-        prefs.setApiKey(key);
         prefs.setChatModel(textOrDefault(chatModel, AppPrefs.DEFAULT_CHAT_MODEL));
         prefs.setSttModel(textOrDefault(sttModel, AppPrefs.DEFAULT_STT_MODEL));
         prefs.setSttHints(sttHints.getText().toString());
@@ -1281,11 +1616,10 @@ public class SettingsActivity extends Activity {
         } catch (Exception ignored) {
             prefs.setTokenBudget(0);
         }
-        prefs.setVoicePin(TextUtil.normalizeDigits(voicePin.getText().toString().trim()));
-        prefs.setAppLockPin(TextUtil.normalizeDigits(appLockPin.getText().toString().trim()));
         prefs.setHomeAssistantUrl(haUrl.getText().toString().trim());
-        prefs.setHomeAssistantToken(haToken.getText().toString().trim());
-        prefs.setAutoBackupEnabled(autoBackupEnabled.isChecked());
+
+        boolean autoBackupReady = prefs.getBackupPassword().length() >= 12;
+        prefs.setAutoBackupEnabled(autoBackupEnabled.isChecked() && autoBackupReady);
         prefs.setAutoBackupHour(autoBackupHour);
         prefs.setAutoBackupMinute(autoBackupMinute);
         BackupScheduler.reschedule(this);

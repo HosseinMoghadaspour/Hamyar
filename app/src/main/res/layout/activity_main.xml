@@ -141,17 +141,23 @@
             android:paddingRight="28dp">
 
             <FrameLayout
-                android:layout_width="78dp"
-                android:layout_height="78dp">
+                android:layout_width="112dp"
+                android:layout_height="112dp">
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
+                    android:background="@drawable/bg_orb_halo" />
+
+                <View
+                    android:layout_width="82dp"
+                    android:layout_height="82dp"
+                    android:layout_gravity="center"
                     android:background="@drawable/bg_avatar" />
 
                 <ImageView
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
                     android:layout_gravity="center"
                     android:contentDescription="@string/cd_avatar"
                     android:src="@drawable/ic_spark" />

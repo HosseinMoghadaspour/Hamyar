@@ -96,6 +96,18 @@ $gen = Join-Path $build 'gen'
 $classes = Join-Path $build 'classes'
 $dexDir = Join-Path $build 'dex'
 $dist = Join-Path $project 'dist'
+
+# Keep the manual APK builder in sync with the Android Gradle version metadata.
+$gradleFile = Join-Path $project 'app\build.gradle'
+$gradleText = Get-Content $gradleFile -Raw -Encoding UTF8
+$versionCodeMatch = [regex]::Match($gradleText, '(?m)^\s*versionCode\s+(\d+)\s*$')
+$versionNameMatch = [regex]::Match($gradleText, '(?m)^\s*versionName\s+"([^"]+)"\s*$')
+if (-not $versionCodeMatch.Success -or -not $versionNameMatch.Success) {
+    throw 'Could not read versionCode/versionName from app/build.gradle.'
+}
+$versionCode = $versionCodeMatch.Groups[1].Value
+$versionName = $versionNameMatch.Groups[1].Value
+
 if (Test-Path $build) { Remove-Item $build -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $gen, $classes, $dexDir, $dist | Out-Null
 
@@ -117,7 +129,7 @@ if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
 $baseApk = Join-Path $build 'base.apk'
 Write-Host 'Linking resources (aapt2 link)...'
 & $aapt2 link -o $baseApk -I $androidJar --manifest $manifest -A $assets --java $gen `
-    --min-sdk-version 23 --target-sdk-version 28 --version-code 18 --version-name 2.2.1 `
+    --min-sdk-version 23 --target-sdk-version 28 --version-code $versionCode --version-name $versionName `
     --auto-add-overlay $resZip
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
@@ -162,20 +174,28 @@ if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 $ks = Join-Path $project 'debug.keystore'
 $ksPass = 'android'
+$keyPass = $ksPass
 $keyAlias = 'androiddebugkey'
-$outName = 'Hamyar-2.2.1.apk'
+$outName = "Hamyar-$versionName.apk"
 if ($Release) {
     $props = Join-Path $project 'keystore.properties'
-    if (Test-Path $props) {
-        $map = @{}
-        Get-Content $props | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $map[$Matches[1].Trim()] = $Matches[2].Trim() } }
-        $ks = Join-Path $project $map['storeFile']
-        $ksPass = $map['storePassword']
-        $keyAlias = $map['keyAlias']
-        $outName = 'Hamyar-2.2.1-release.apk'
-    } else {
-        Write-Host 'keystore.properties not found; signing release build with debug key.'
+    if (-not (Test-Path $props)) {
+        throw 'Release signing requires keystore.properties. Refusing to sign a release APK with the debug key.'
     }
+    $map = @{}
+    Get-Content $props | ForEach-Object { if ($_ -match '^([^=]+)=(.*)$') { $map[$Matches[1].Trim()] = $Matches[2].Trim() } }
+    foreach ($required in @('storeFile', 'storePassword', 'keyAlias')) {
+        if (-not $map.ContainsKey($required) -or [string]::IsNullOrWhiteSpace($map[$required])) {
+            throw "keystore.properties is missing required value: $required"
+        }
+    }
+    $ks = Join-Path $project $map['storeFile']
+    $ksPass = $map['storePassword']
+    $keyPass = $map['keyPassword']
+    if ([string]::IsNullOrWhiteSpace($keyPass)) { $keyPass = $ksPass }
+    $keyAlias = $map['keyAlias']
+    $outName = "Hamyar-$versionName-release.apk"
+    if (-not (Test-Path $ks)) { throw "Release keystore not found: $ks" }
 }
 if (-not (Test-Path $ks)) {
     Write-Host 'Generating debug keystore...'
@@ -185,7 +205,7 @@ if (-not (Test-Path $ks)) {
 }
 $final = Join-Path $dist $outName
 Write-Host 'Signing (apksigner)...'
-& $apksigner sign --v4-signing-enabled false --ks $ks --ks-pass "pass:$ksPass" --key-pass "pass:$ksPass" --ks-key-alias $keyAlias --out $final $aligned
+& $apksigner sign --v4-signing-enabled false --ks $ks --ks-pass "pass:$ksPass" --key-pass "pass:$keyPass" --ks-key-alias $keyAlias --out $final $aligned
 if ($LASTEXITCODE -ne 0) { throw 'apksigner sign failed' }
 
 & $apksigner verify --verbose $final | Select-Object -First 6
