@@ -56,15 +56,11 @@ public final class CryptoHelper {
     }
 
     /**
-     * Best-effort encryption retained for legacy local chat data. Credentials must use
-     * encryptStrict() and must never rely on this fallback behavior.
+     * Compatibility alias. All writes now fail closed; plaintext fallback is never allowed.
      */
+    @Deprecated
     public static String encrypt(String plain) {
-        try {
-            return encryptStrict(plain);
-        } catch (Throwable t) {
-            return plain == null ? "" : plain;
-        }
+        return encryptStrict(plain);
     }
 
     public static String decrypt(String stored) {
