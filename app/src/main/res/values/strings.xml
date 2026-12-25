@@ -62,6 +62,15 @@
 
     <!-- Settings -->
     <string name="settings_title">تنظیمات</string>
+    <string name="settings_navigation_hint">برای رفتن مستقیم به هر بخش، یکی از دسته‌ها را انتخاب کن.</string>
+    <string name="settings_nav_api">اتصال هوش مصنوعی</string>
+    <string name="settings_nav_voice">صدا</string>
+    <string name="settings_nav_wake">بیدارباش</string>
+    <string name="settings_nav_morning">روتین صبحگاهی</string>
+    <string name="settings_nav_memory">حافظه</string>
+    <string name="settings_nav_modes">حالت‌ها</string>
+    <string name="settings_nav_access">دسترسی‌ها</string>
+    <string name="settings_nav_about">درباره</string>
     <string name="settings_save">ذخیره</string>
     <string name="settings_section_api">اتصال به هوش مصنوعی</string>
     <string name="settings_preset">سرویس‌دهنده</string>
