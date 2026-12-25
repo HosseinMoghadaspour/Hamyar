@@ -1564,6 +1564,21 @@
                     android:layout_height="wrap_content"
                     android:text="@string/settings_save_backup_file" />
 
+                <TextView
+                    android:id="@+id/backupPasswordBtn"
+                    style="@style/ButtonGhost"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_backup_password_button" />
+
+                <TextView
+                    android:id="@+id/backupPasswordStatus"
+                    style="@style/Help"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="@string/settings_backup_password_status_missing" />
+
                 <Switch
                     android:id="@+id/autoBackupEnabled"
                     style="@style/SwitchRow"
