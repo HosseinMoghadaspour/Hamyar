@@ -1075,6 +1075,17 @@ public class SettingsActivity extends Activity {
         dialog.show();
     }
 
+    private void openRestorePicker() {
+        try {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, REQ_RESTORE);
+        } catch (Exception e) {
+            toast(getString(R.string.settings_restore_failed));
+        }
+    }
+
     private void restoreBackup(Uri uri) {
         String payload;
         java.io.InputStream in = null;
