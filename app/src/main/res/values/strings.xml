@@ -272,6 +272,7 @@
     <string name="perm_receive_sms">دریافت پیامک (برای روتین پیامکی)</string>
     <string name="perm_call_log">تاریخچه تماس‌ها</string>
     <string name="perm_answer_calls">پاسخ/رد تماس</string>
+    <string name="perm_bluetooth">دسترسی اتصال بلوتوث</string>
     <string name="perm_location">موقعیت مکانی (یادآوری مکان‌محور)</string>
     <string name="perm_camera">دوربین (چراغ‌قوه)</string>
 
