@@ -13,8 +13,7 @@ import javax.crypto.spec.GCMParameterSpec;
 
 /**
  * AES/GCM helpers backed by Android Keystore.
- * Credentials must use encryptStrict(); encrypt() retains legacy best-effort behavior
- * only for the existing local chat store and should not be used for secrets.
+ * All encryption entry points fail closed; plaintext is never returned as a fallback.
  */
 public final class CryptoHelper {
 
