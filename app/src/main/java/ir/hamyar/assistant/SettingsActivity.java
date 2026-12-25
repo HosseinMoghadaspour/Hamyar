@@ -16,6 +16,7 @@ import android.view.View;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.SeekBar;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.TimePicker;
@@ -142,6 +143,8 @@ public class SettingsActivity extends Activity {
     private TextView dndAccessBtn;
     private TextView saveBtn;
     private TextView saveTopBtn;
+    private ScrollView settingsScroll;
+    private TextView[] settingsNavViews;
 
     private TextView[] presetViews;
     private TextView[] reasoningViews;
@@ -174,6 +177,7 @@ public class SettingsActivity extends Activity {
         try {
             prefs = AppPrefs.get(this);
             bindViews();
+            bindSettingsNavigation();
             initPresets();
             initReasoningChips();
             initStyleChips();
@@ -184,6 +188,88 @@ public class SettingsActivity extends Activity {
             uiBroken = true;
             CrashReport.showErrorScreen(this, t, "SettingsActivity.onCreate (init)");
         }
+    }
+
+    private void bindSettingsNavigation() {
+        settingsScroll = (ScrollView) findViewById(R.id.settingsScroll);
+        final int[] navIds = {
+                R.id.settingsNavApi,
+                R.id.settingsNavVoice,
+                R.id.settingsNavWake,
+                R.id.settingsNavMorning,
+                R.id.settingsNavMemory,
+                R.id.settingsNavModes,
+                R.id.settingsNavAccess,
+                R.id.settingsNavAbout
+        };
+        final int[] sectionIds = {
+                R.id.settingsCardApi,
+                R.id.settingsCardVoice,
+                R.id.settingsCardWake,
+                R.id.settingsCardMorning,
+                R.id.settingsCardMemory,
+                R.id.settingsCardModes,
+                R.id.settingsCardAccess,
+                R.id.settingsCardAbout
+        };
+        settingsNavViews = new TextView[navIds.length];
+        for (int i = 0; i < navIds.length; i++) {
+            settingsNavViews[i] = (TextView) findViewById(navIds[i]);
+            final int index = i;
+            final int sectionId = sectionIds[i];
+            if (settingsNavViews[i] != null) {
+                settingsNavViews[i].setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View view) {
+                        setSettingsNavigationSelection(index);
+                        scrollToSettingsSection(sectionId);
+                    }
+                });
+            }
+        }
+        setSettingsNavigationSelection(0);
+    }
+
+    private void setSettingsNavigationSelection(int selectedIndex) {
+        if (settingsNavViews == null) {
+            return;
+        }
+        for (int i = 0; i < settingsNavViews.length; i++) {
+            TextView chip = settingsNavViews[i];
+            if (chip == null) {
+                continue;
+            }
+            boolean selected = i == selectedIndex;
+            chip.setBackgroundResource(selected
+                    ? R.drawable.bg_chip_selected : R.drawable.bg_chip);
+            chip.setTextColor(getResources().getColor(
+                    selected ? R.color.hamyar_white : R.color.hamyar_muted));
+        }
+    }
+
+    private void scrollToSettingsSection(final int sectionId) {
+        if (settingsScroll == null) {
+            return;
+        }
+        final View target = findViewById(sectionId);
+        if (target == null) {
+            return;
+        }
+        settingsScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                int y = 0;
+                View current = target;
+                while (current != null && current != settingsScroll) {
+                    y += current.getTop();
+                    if (!(current.getParent() instanceof View)) {
+                        break;
+                    }
+                    current = (View) current.getParent();
+                }
+                settingsScroll.smoothScrollTo(0, Math.max(0, y - Ui.dp(SettingsActivity.this, 8)));
+            }
+        });
     }
 
     private void bindViews() {
