@@ -121,7 +121,7 @@ public final class BackupHelper {
 
         byte[] encrypted = null;
         try {
-            SecretKeySpec key = deriveKey(password, salt, KDF_ITERATIONS);
+            SecretKeySpec key = deriveKey(password, salt, KDF_ITERATIONS, KDF);
             Cipher cipher = Cipher.getInstance(CIPHER);
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, iv));
             cipher.updateAAD(aad(KDF, KDF_ITERATIONS));
