@@ -25,7 +25,8 @@ public final class BackupHelper {
 
     private static final String FORMAT = "hamyar-encrypted-backup";
     private static final int BACKUP_VERSION = 2;
-    private static final String KDF = "PBKDF2WithHmacSHA1";
+    private static final String KDF = "PBKDF2-HMAC-SHA256-UTF8";
+    private static final String LEGACY_KDF = "PBKDF2WithHmacSHA1";
     private static final String CIPHER = "AES/GCM/NoPadding";
     private static final int KDF_ITERATIONS = 160000;
     private static final int MIN_KDF_ITERATIONS = 100000;
@@ -123,7 +124,7 @@ public final class BackupHelper {
             SecretKeySpec key = deriveKey(password, salt, KDF_ITERATIONS);
             Cipher cipher = Cipher.getInstance(CIPHER);
             cipher.init(Cipher.ENCRYPT_MODE, key, new GCMParameterSpec(128, iv));
-            cipher.updateAAD(aad(KDF_ITERATIONS));
+            cipher.updateAAD(aad(KDF, KDF_ITERATIONS));
             encrypted = cipher.doFinal(plain);
 
             JSONObject envelope = new JSONObject();
@@ -184,8 +185,9 @@ public final class BackupHelper {
 
     private static String decryptEnvelope(JSONObject envelope, String password) throws Exception {
         requirePassword(password);
+        String kdf = envelope.optString("kdf", "");
         if (envelope.optInt("version", -1) != BACKUP_VERSION
-                || !KDF.equals(envelope.optString("kdf", ""))
+                || (!KDF.equals(kdf) && !LEGACY_KDF.equals(kdf))
                 || !CIPHER.equals(envelope.optString("cipher", ""))) {
             throw new IllegalArgumentException("Unsupported encrypted backup format");
         }
@@ -204,10 +206,10 @@ public final class BackupHelper {
 
         byte[] plain = null;
         try {
-            SecretKeySpec key = deriveKey(password, salt, iterations);
+            SecretKeySpec key = deriveKey(password, salt, iterations, kdf);
             Cipher cipher = Cipher.getInstance(CIPHER);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(128, iv));
-            cipher.updateAAD(aad(iterations));
+            cipher.updateAAD(aad(kdf, iterations));
             plain = cipher.doFinal(encrypted);
             if (plain.length > MAX_BACKUP_BYTES) {
                 throw new IllegalArgumentException("Backup data exceeds the supported size");
@@ -223,22 +225,34 @@ public final class BackupHelper {
         }
     }
 
-    private static SecretKeySpec deriveKey(String password, byte[] salt, int iterations) throws Exception {
-        PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, 256);
-        byte[] keyBytes = null;
-        try {
-            keyBytes = SecretKeyFactory.getInstance(KDF).generateSecret(spec).getEncoded();
-            return new SecretKeySpec(keyBytes, "AES");
-        } finally {
-            spec.clearPassword();
-            if (keyBytes != null) {
+    private static SecretKeySpec deriveKey(String password, byte[] salt, int iterations, String kdf)
+            throws Exception {
+        if (KDF.equals(kdf)) {
+            byte[] keyBytes = BackupKdf.derive(password, salt, iterations);
+            try {
+                return new SecretKeySpec(keyBytes, "AES");
+            } finally {
                 Arrays.fill(keyBytes, (byte) 0);
             }
         }
+        if (LEGACY_KDF.equals(kdf)) {
+            PBEKeySpec spec = new PBEKeySpec(password.toCharArray(), salt, iterations, 256);
+            byte[] keyBytes = null;
+            try {
+                keyBytes = SecretKeyFactory.getInstance(LEGACY_KDF).generateSecret(spec).getEncoded();
+                return new SecretKeySpec(keyBytes, "AES");
+            } finally {
+                spec.clearPassword();
+                if (keyBytes != null) {
+                    Arrays.fill(keyBytes, (byte) 0);
+                }
+            }
+        }
+        throw new IllegalArgumentException("Unsupported backup key derivation algorithm");
     }
 
-    private static byte[] aad(int iterations) throws Exception {
-        return (FORMAT + "|" + BACKUP_VERSION + "|" + KDF + "|" + CIPHER + "|" + iterations)
+    private static byte[] aad(String kdf, int iterations) throws Exception {
+        return (FORMAT + "|" + BACKUP_VERSION + "|" + kdf + "|" + CIPHER + "|" + iterations)
                 .getBytes("UTF-8");
     }
 
