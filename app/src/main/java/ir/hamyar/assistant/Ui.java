@@ -240,14 +240,11 @@ public final class Ui {
      * Assistant capability, so these requests stay blocked until that role is held.
      */
     public static boolean requiresDefaultAssistantRole(String permission) {
-        return Manifest.permission.SEND_SMS.equals(permission)
-                || Manifest.permission.READ_SMS.equals(permission)
-                || Manifest.permission.RECEIVE_SMS.equals(permission)
-                || Manifest.permission.READ_CALL_LOG.equals(permission);
+        return RestrictedPermissionPolicy.requiresAssistantRole(permission);
     }
 
     public static boolean canRequestPermission(Context context, String permission) {
-        return !requiresDefaultAssistantRole(permission) || isDefaultAssistant(context);
+        return RestrictedPermissionPolicy.canRequest(permission, isDefaultAssistant(context));
     }
 
     public static boolean hasMissingAssistantRestrictedPermissions(Context context) {
