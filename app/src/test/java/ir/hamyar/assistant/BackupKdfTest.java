@@ -23,8 +23,8 @@ public class BackupKdfTest {
     @Test
     public void unicodePassphraseIsEncodedAsUtf8() throws Exception {
         byte[] actual = BackupKdf.derive("رمزهمیار۱۲۳۴۵۶", "salt".getBytes("UTF-8"), 1);
-        byte[] expected = BackupKdf.derive("رمزهمیار۱۲۳۴۵۶", "salt".getBytes("UTF-8"), 1);
-        assertEquals(toHex(expected), toHex(actual));
+        assertEquals("f196aa52a712260da5fe4ba561199a3ef1e168180e613f0b98130fca26d0af6a",
+                toHex(actual));
     }
 
     private static String toHex(byte[] value) {
