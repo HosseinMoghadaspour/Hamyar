@@ -42,6 +42,9 @@
     <string name="chats_pinned">سنجاق شد</string>
     <string name="chats_unpinned">از سنجاق درآمد</string>
     <string name="chats_empty">این گفتگو خالی است</string>
+    <string name="chats_search_hint">جستجو در گفتگوها…</string>
+    <string name="chats_search_empty">گفتگویی با این نام پیدا نشد.</string>
+    <string name="chats_search_count">%1$s از %2$s گفتگو</string>
     <string name="cd_back">بازگشت</string>
     <string name="cd_avatar">نشان همیار</string>
 
