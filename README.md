@@ -42,7 +42,7 @@
 ## 🚀 راه‌اندازی سریع (برای گوشی)
 
 ### ۱) نصب برنامه
-آخرین کد برنامه با نسخه‌ی `2.3.0` روی شاخه‌ی `main` قرار دارد. خروجی Debug برای آزمایش را می‌توان از [artifact اجرای CI روی main](https://github.com/HosseinMoghadaspour/Hamyar/actions/runs/51773981478) دریافت کرد؛ این فایل موقت است و انتشار رسمی محسوب نمی‌شود. صفحه‌ی [GitHub Releases](https://github.com/HosseinMoghadaspour/Hamyar/releases) محل دریافت نسخه‌های رسمی است. انتشار رسمی ۲.۳.۰ پس از ثبت Keystore خصوصی در GitHub Actions Secrets و اجرای tag `v2.3.0` توسط ورک‌فلو Android Release ساخته می‌شود. فایل قدیمی `dist/Hamyar-2.2.1.apk` را نصب یا به‌عنوان نسخه‌ی جدید توزیع نکن. راهنما: [docs/releasing.md](docs/releasing.md).
+آخرین کد برنامه با نسخه‌ی `2.3.0` روی شاخه‌ی `main` قرار دارد و انتشار رسمی آن با امضای Keystore خصوصی در صفحه‌ی [GitHub Releases](https://github.com/HosseinMoghadaspour/Hamyar/releases/tag/v2.3.0) موجود است. خروجی Debug برای آزمایش را می‌توان از [artifact اجرای CI روی main](https://github.com/HosseinMoghadaspour/Hamyar/actions/runs/51773981478) دریافت کرد؛ این فایل موقت است و انتشار رسمی محسوب نمی‌شود. اگر نسخه‌ی قدیمی (امضاشده با کلید debug) را نصب کرده‌اید، برای نصب ۲.۳.۰ ابتدا آن را حذف کنید. فایل قدیمی `dist/Hamyar-2.2.1.apk` را نصب یا به‌عنوان نسخه‌ی جدید توزیع نکن. راهنما: [docs/releasing.md](docs/releasing.md).
 
 > در اولین اجرا ممکن است اندروید هشدار «نصب از منابع ناشناس» بدهد؛ چون خودت APK را نصب می‌کنی طبیعی است.
 
