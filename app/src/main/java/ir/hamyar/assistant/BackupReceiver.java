@@ -102,8 +102,12 @@ public class BackupReceiver extends BroadcastReceiver {
                 }
             }
 
-            File[] encrypted = dir.listFiles((directory, name) ->
-                    name.startsWith("hamyar-backup-") && name.endsWith(".hbk"));
+            File[] encrypted = dir.listFiles(new java.io.FilenameFilter() {
+                @Override
+                public boolean accept(File directory, String name) {
+                    return name.startsWith("hamyar-backup-") && name.endsWith(".hbk");
+                }
+            });
             if (encrypted == null || encrypted.length <= 7) {
                 return;
             }
