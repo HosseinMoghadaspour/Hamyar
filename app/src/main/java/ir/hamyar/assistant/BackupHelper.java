@@ -39,7 +39,7 @@ public final class BackupHelper {
     private BackupHelper() {
     }
 
-    public static String exportJson(Context context) throws Exception {
+    private static String exportJson(Context context) throws Exception {
         ChatStore cs = new ChatStore(context);
         try {
             JSONObject root = new JSONObject();
