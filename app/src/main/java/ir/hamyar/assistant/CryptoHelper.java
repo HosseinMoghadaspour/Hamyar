@@ -75,7 +75,7 @@ public final class CryptoHelper {
             String body = stored.substring(PREFIX.length());
             int sep = body.indexOf(':');
             if (sep <= 0) {
-                return stored;
+                return "";
             }
             byte[] iv = Base64.decode(body.substring(0, sep), Base64.NO_WRAP);
             byte[] ct = Base64.decode(body.substring(sep + 1), Base64.NO_WRAP);
@@ -85,7 +85,8 @@ public final class CryptoHelper {
             byte[] pt = cipher.doFinal(ct);
             return new String(pt, "UTF-8");
         } catch (Throwable t) {
-            return stored;
+            // Never surface ciphertext as if it were the original private text.
+            return "";
         }
     }
 
