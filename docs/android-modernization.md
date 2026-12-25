@@ -103,7 +103,7 @@ Official policy:
 ### 6. Other target-level changes
 
 Before publishing an API 36-targeted build:
-- Add Android 12 Bluetooth permission handling only for actual Bluetooth APIs used; current UI paths that open Bluetooth Settings do not by themselves require direct adapter control.
+- The current code now declares `BLUETOOTH_CONNECT` and requests it only when both Android and the app target require it. For target 33+, enabling Bluetooth uses `BluetoothAdapter.ACTION_REQUEST_ENABLE`; disabling opens Bluetooth Settings because ordinary apps can no longer call `BluetoothAdapter.enable()` / `disable()`. After raising target to 31+, cap the legacy `BLUETOOTH` and `BLUETOOTH_ADMIN` permissions at API 30 and keep the modern runtime permission.
 - Review `PendingIntent` mutability, especially any RemoteInput reply path; immutable is correct for most notification intents, but RemoteInput reply intents must remain mutable.
 - Test edge-to-edge/window inset handling and large-screen/resizability behavior on Android 15/16.
 - Review dynamic receiver registration flags and exported component boundaries.
