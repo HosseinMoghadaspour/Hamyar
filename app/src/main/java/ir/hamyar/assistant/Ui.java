@@ -228,6 +228,14 @@ public final class Ui {
     }
 
     public static boolean has(Context c, String permission) {
+        if (c == null) {
+            return false;
+        }
+        // Losing the Assistant role immediately disables use of restricted data,
+        // even if Android still reports that the old runtime grant is present.
+        if (requiresDefaultAssistantRole(permission) && !isDefaultAssistant(c)) {
+            return false;
+        }
         if (Build.VERSION.SDK_INT < 23) {
             return true;
         }
