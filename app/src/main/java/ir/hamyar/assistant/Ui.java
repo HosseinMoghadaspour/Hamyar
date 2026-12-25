@@ -255,6 +255,13 @@ public final class Ui {
         return RestrictedPermissionPolicy.canRequest(permission, isDefaultAssistant(context));
     }
 
+    /** Android 12+ Bluetooth runtime permission is enforced when the app targets API 31+. */
+    public static boolean requiresBluetoothConnectPermission(Context context) {
+        return context != null
+                && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                && context.getApplicationInfo().targetSdkVersion >= Build.VERSION_CODES.S;
+    }
+
     public static boolean hasMissingAssistantRestrictedPermissions(Context context) {
         if (context == null || isDefaultAssistant(context)) {
             return false;
@@ -273,6 +280,10 @@ public final class Ui {
             if (!has(c, p) && canRequestPermission(c, p)) {
                 missing.add(p);
             }
+        }
+        if (requiresBluetoothConnectPermission(c)
+                && !has(c, Manifest.permission.BLUETOOTH_CONNECT)) {
+            missing.add(Manifest.permission.BLUETOOTH_CONNECT);
         }
         return missing;
     }
@@ -301,6 +312,9 @@ public final class Ui {
         }
         if (Manifest.permission.ANSWER_PHONE_CALLS.equals(permission)) {
             return c.getString(R.string.perm_answer_calls);
+        }
+        if (Manifest.permission.BLUETOOTH_CONNECT.equals(permission)) {
+            return c.getString(R.string.perm_bluetooth);
         }
         if (Manifest.permission.ACCESS_FINE_LOCATION.equals(permission)
                 || Manifest.permission.ACCESS_COARSE_LOCATION.equals(permission)) {
