@@ -193,10 +193,11 @@
     <string name="settings_grant_permissions">اعطای دسترسی‌های ضروری</string>
     <string name="settings_open_wizard">ویزارد راه‌اندازی قدم‌به‌قدم دسترسی‌ها</string>
     <string name="wizard_title">راه‌اندازی دسترسی‌ها</string>
-    <string name="wizard_help">این صفحه همه‌ی دسترسی‌های لازم را نشان می‌دهد. هر موردی که ✅ ندارد را با دکمه‌اش باز کن و روشن کن؛ بعد برگرد تا وضعیت به‌روز شود.</string>
+    <string name="wizard_help">این صفحه دسترسی‌ها را مرحله‌به‌مرحله نشان می‌دهد. برای درخواست مجوزهای پیامک و تاریخچه تماس، ابتدا همیار را به‌عنوان دستیار پیش‌فرض انتخاب کن؛ بعد به بخش مجوزهای ضروری برگرد و آن‌ها را فعال کن.</string>
     <string name="wizard_runtime">دسترسی‌های ضروری (میکروفون، مخاطبین، تماس، پیامک، دوربین، تقویم، موقعیت)</string>
     <string name="wizard_runtime_on">همه‌ی دسترسی‌های ضروری فعال است.</string>
     <string name="wizard_runtime_missing">فعال‌نشده: %1$s</string>
+    <string name="wizard_runtime_assistant_required">برای درخواست مجوزهای پیامک و تاریخچه تماس، ابتدا باید همیار به‌عنوان دستیار پیش‌فرض انتخاب شود.</string>
     <string name="wizard_open_runtime">اعطای دسترسی‌ها</string>
     <string name="wizard_overlay">نمایش روی برنامه‌های دیگر (حاشیه و دیالوگ شناور)</string>
     <string name="wizard_overlay_on">فعال است.</string>
@@ -221,7 +222,7 @@
     <string name="wizard_battery_off">برای پایدار ماندن بیدارباش و پس‌زمینه توصیه می‌شود.</string>
     <string name="wizard_assistant">دستیار پیش‌فرض گوشی</string>
     <string name="wizard_assistant_on">فعال است.</string>
-    <string name="wizard_assistant_off">برای باز شدن همیار با نگه داشتن دکمه‌ی خانه.</string>
+    <string name="wizard_assistant_off">همیار را به‌عنوان دستیار پیش‌فرض انتخاب کن؛ این نقش برای فعال‌سازی دسترسی‌های پیامک و تاریخچه تماس نیز لازم است.</string>
     <string name="wizard_open">باز کردن تنظیمات مربوطه</string>
     <string name="settings_open_app_settings">تنظیمات برنامه</string>
     <string name="settings_permissions_all">همه‌ی دسترسی‌های ضروری فعال است ✅</string>
