@@ -148,7 +148,7 @@ jobs:
         with:
           name: hamyar-release-${{ inputs.tag || github.ref_name }}
           path: |
-            dist/Hamyar-${{ inputs.tag || github.ref_name }}-release.apk
+            dist/Hamyar-*-release.apk
             dist/SHA256SUMS.txt
             release-notes.md
           if-no-files-found: error
