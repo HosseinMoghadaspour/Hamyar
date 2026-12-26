@@ -1592,10 +1592,13 @@ public class SettingsActivity extends Activity {
             toast("ذخیره‌ی امن رمز قفل برنامه ممکن نشد. تنظیمات Keystore گوشی را بررسی کن.");
             return;
         }
-        String sttDefault = AppPrefs.isOpenCodePreset(AppPrefs.presetForBaseUrl(url))
+        String preset = AppPrefs.presetForBaseUrl(url);
+        String chatDefault = AppPrefs.isOpenCodePreset(preset)
+                ? AppPrefs.OPENCODE_CHAT_MODEL : AppPrefs.DEFAULT_CHAT_MODEL;
+        String sttDefault = AppPrefs.isOpenCodePreset(preset)
                 ? AppPrefs.OPENCODE_STT_MODEL : AppPrefs.DEFAULT_STT_MODEL;
         prefs.setBaseUrl(url);
-        prefs.setChatModel(textOrDefault(chatModel, AppPrefs.DEFAULT_CHAT_MODEL));
+        prefs.setChatModel(textOrDefault(chatModel, chatDefault));
         prefs.setSttModel(textOrDefault(sttModel, sttDefault));
         prefs.setSttHints(sttHints.getText().toString());
         prefs.setTtsModel(textOrDefault(ttsModel, AppPrefs.DEFAULT_TTS_MODEL));

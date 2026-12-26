@@ -35,7 +35,7 @@ public final class AiClient {
     private static final int CONNECT_TIMEOUT = 15000;
     private static final int CHAT_READ_TIMEOUT = 120000;
     private static final int AUDIO_READ_TIMEOUT = 90000;
-    private static final String USER_AGENT = "Hamyar/2.4.0 (Android)";
+    private static final String USER_AGENT = "Hamyar/2.4.1 (Android)";
     private static final String OPENCODE_WEB_SEARCH_URL = "https://opencode.ai/console/api/websearch";
     private static final String OPENCODE_DEFAULT_SESSION = "ses_hamyar_default";
 

@@ -42,7 +42,7 @@
 ## 🚀 راه‌اندازی سریع (برای گوشی)
 
 ### ۱) نصب برنامه
-آخرین کد برنامه با نسخه‌ی `2.4.0` روی شاخه‌ی `main` قرار دارد و انتشار رسمی آن با امضای Keystore خصوصی در صفحه‌ی [GitHub Releases](https://github.com/HosseinMoghadaspour/Hamyar/releases/tag/v2.4.0) موجود است. خروجی Debug برای آزمایش را می‌توان از [artifact اجرای CI روی main](https://github.com/HosseinMoghadaspour/Hamyar/actions/runs/51773981478) دریافت کرد؛ این فایل موقت است و انتشار رسمی محسوب نمی‌شود. نسخه‌ی ۲.۴.۰ روی نصب‌های ۲.۳.۰ به‌روزرسانی مستقیم است؛ اگر نسخه‌ی قدیمی‌تر (امضاشده با کلید debug) را نصب کرده‌اید، ابتدا آن را حذف و سپس نسخه‌ی جدید را نصب کنید. فایل قدیمی `dist/Hamyar-2.2.1.apk` را نصب یا به‌عنوان نسخه‌ی جدید توزیع نکن. راهنما: [docs/releasing.md](docs/releasing.md).
+آخرین کد برنامه با نسخه‌ی `2.4.1` روی شاخه‌ی `main` قرار دارد و انتشار رسمی آن با امضای Keystore خصوصی در صفحه‌ی [GitHub Releases](https://github.com/HosseinMoghadaspour/Hamyar/releases/tag/v2.4.1) موجود است. خروجی Debug برای آزمایش را می‌توان از [artifact اجرای CI روی main](https://github.com/HosseinMoghadaspour/Hamyar/actions/runs/51773981478) دریافت کرد؛ این فایل موقت است و انتشار رسمی محسوب نمی‌شود. نسخه‌ی ۲.۴.۱ روی نصب‌های ۲.۳.۰ و ۲.۴.۰ به‌روزرسانی مستقیم است؛ اگر نسخه‌ی قدیمی‌تر (امضاشده با کلید debug) را نصب کرده‌اید، ابتدا آن را حذف و سپس نسخه‌ی جدید را نصب کنید. فایل قدیمی `dist/Hamyar-2.2.1.apk` را نصب یا به‌عنوان نسخه‌ی جدید توزیع نکن. راهنما: [docs/releasing.md](docs/releasing.md).
 
 > در اولین اجرا ممکن است اندروید هشدار «نصب از منابع ناشناس» بدهد؛ چون خودت APK را نصب می‌کنی طبیعی است.
 
@@ -180,7 +180,7 @@
 - **GapGPT:** `https://api.gapgpt.app/v1` (نام مدل‌ها ممکن است فرق کند؛ در تنظیمات ویرایش کن).
 - **OpenRouter:** `https://openrouter.ai/api/v1` — توجه: مدل‌ها را با شناسه‌ی کامل مثل `openai/gpt-6-luna` وارد کن و نام مدل TTS را متناسب با آن سرویس بگذار.
 - **OpenAI:** `https://api.openai.com/v1` (در ایران معمولاً فیلتر است).
-- **OpenCode (Console):** `https://opencode.ai/inference/openai/v1` — کلید API از `opencode.ai/console`؛ پیش‌تنظیم OpenCode مدل‌ها را خودکار روی `gpt-6-luna` (گفتگو)، `gpt-transcribe` (صدا به متن) و `gemini-3.8-flash-tts` با صدای `Kore` تنظیم می‌کند. فقط مدل‌های paid یا اشتراک Go از بیرون OpenCode کار می‌کنند.
+- **OpenCode (Console):** `https://opencode.ai/inference/openai/v1` — کلید API از `opencode.ai/console`؛ پیش‌تنظیم OpenCode مدل‌ها را خودکار روی `deepseek-v4.1-flash` (گفتگو، Function Calling و تصویر)، `gpt-transcribe` (صدا به متن) و `gemini-3.8-flash-tts` با صدای `Kore` تنظیم می‌کند. فقط مدل‌های paid یا اشتراک Go از بیرون OpenCode کار می‌کنند؛ نسخه‌ی `deepseek-v4.1-flash-free` فقط داخل خود OpenCode در دسترس است.
 - **OpenCode Go:** `https://opencode.ai/inference/go/openai/v1` — مدل‌های متنی اشتراک Go با همان کلید OpenCode؛ همیار برای هر گفتگو هدر پایدار `x-opencode-session` و User-Agent اختصاصی می‌فرستد. Go سرویس صوت ندارد؛ تبدیل صدا به متن و تولید گفتار به‌صورت خودکار از مسیر Console و موجودی حساب استفاده می‌کند.
 - **سرور شخصی/واسط:** هر آدرس سازگار با OpenAI (مثلاً یک پروکسی شخصی یا سرور Ollama پشت HTTPS). توجه: به‌دلیل امنیت، ارتباط‌های `http://` بدون رمزنگاری در برنامه مسدود هستند؛ پس آدرس باید `https://` باشد.
 
@@ -302,6 +302,12 @@ java -Dfile.encoding=UTF-8 -cp build\phonetictest PhoneticTest
 > تست‌های DSP با صدای مصنوعی انجام شده‌اند (چون در محیط ساخت میکروفون واقعی نبود)؛ دقت واقعی «همیار» با صدای خودت به میکروفون گوشی و کالیبراسیون در صفحه‌ی تست بستگی دارد.
 
 ---
+
+## 🆕 نسخه‌ی ۲.۴.۱ — مدل پیش‌فرض DeepSeek V4.1 Flash 1214
+
+- پیش‌تنظیم‌های **OpenCode** و **OpenCode Go** حالا مدل گفتگو را روی `deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214) تنظیم می‌کنند؛ از Function Calling، ورودی تصویر و reasoning پشتیبانی می‌کند.
+- روی نصب‌های قبلی که در OpenCode مدل پیش‌فرض قدیمی `gpt-6-luna` را ذخیره کرده بودند، مهاجرت خودکار انجام می‌شود.
+- نسخه‌ی رایگان `deepseek-v4.1-flash-free` فقط داخل خود OpenCode کار می‌کند؛ در همیار باید `deepseek-v4.1-flash` (paid یا اشتراک Go) را انتخاب کنی.
 
 ## 🆕 نسخه‌ی ۲.۴.۰ — پشتیبانی از OpenCode
 

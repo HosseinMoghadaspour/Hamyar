@@ -29,7 +29,7 @@ public final class AppPrefs {
     public static final String DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts";
     public static final String DEFAULT_TTS_VOICE = "Kore";
     public static final String DEFAULT_TTS_LANG = "fa-IR";
-    public static final String OPENCODE_CHAT_MODEL = "gpt-6-luna";
+    public static final String OPENCODE_CHAT_MODEL = "deepseek-v4.1-flash";
     public static final String OPENCODE_STT_MODEL = "gpt-transcribe";
     public static final String OPENCODE_TTS_MODEL = "gemini-3.8-flash-tts";
 
@@ -65,6 +65,7 @@ public final class AppPrefs {
     private static final String K_WAKE_MODEL_WORD = "wake_model_word";
     private static final String K_MIGRATION_V15 = "migration_v15_autonomy";
     private static final String K_MIGRATION_V23 = "migration_v23_safe_action_confirmations";
+    private static final String K_MIGRATION_V241 = "migration_v241_opencode_deepseek";
     private static final String K_BACKGROUND_ASSISTANT = "background_assistant";
     private static final String K_AUTONOMY_MODE = "autonomy_mode";
     private static final String K_RESPONSE_STYLE = "response_style";
@@ -130,6 +131,18 @@ public final class AppPrefs {
                     .putBoolean(K_CONFIRM_SMS, true)
                     .putBoolean(K_MIGRATION_V23, true)
                     .apply();
+        }
+        // v2.4.1: move the OpenCode preset's previous default chat model to DeepSeek V4.1 Flash 1214.
+        if (!sp.getBoolean(K_MIGRATION_V241, false)) {
+            boolean openCode = isOpenCodePreset(presetForBaseUrl(sp.getString(K_BASE_URL, "")));
+            if (openCode && DEFAULT_CHAT_MODEL.equals(sp.getString(K_CHAT_MODEL, DEFAULT_CHAT_MODEL))) {
+                sp.edit()
+                        .putString(K_CHAT_MODEL, OPENCODE_CHAT_MODEL)
+                        .putBoolean(K_MIGRATION_V241, true)
+                        .apply();
+            } else {
+                sp.edit().putBoolean(K_MIGRATION_V241, true).apply();
+            }
         }
         // v1.8/v2.3: migrate a legacy plaintext API key using strict encryption.
         // If encryption fails, remove the plaintext value rather than preserving an exposed secret.

@@ -20,6 +20,7 @@ public class OpenCodeProviderTest {
                 AppPrefs.presetForBaseUrl("https://opencode.ai/zen/go/v1"));
         assertEquals(AppPrefs.BASE_OPENCODE, AppPrefs.baseUrlForPreset(AppPrefs.PRESET_OPENCODE));
         assertEquals(AppPrefs.BASE_OPENCODE_GO, AppPrefs.baseUrlForPreset(AppPrefs.PRESET_OPENCODE_GO));
+        assertEquals("deepseek-v4.1-flash", AppPrefs.OPENCODE_CHAT_MODEL);
         assertTrue(AppPrefs.isOpenCodePreset(AppPrefs.PRESET_OPENCODE));
         assertTrue(AppPrefs.isOpenCodePreset(AppPrefs.PRESET_OPENCODE_GO));
         assertFalse(AppPrefs.isOpenCodePreset(AppPrefs.PRESET_AVALAI));
