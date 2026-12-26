@@ -207,7 +207,8 @@ public class TtsSpeaker {
             return;
         }
         final String chunk = chunks.get(chunkIndex);
-        final File out = new File(context.getCacheDir(), "tts_" + myGen + "_" + chunkIndex + ".mp3");
+        final String ext = AiClient.speechFileExtension(baseUrl, model);
+        final File out = new File(context.getCacheDir(), "tts_" + myGen + "_" + chunkIndex + ext);
         //noinspection ResultOfMethodCallIgnored
         out.delete();
         io.execute(new Runnable() {

@@ -1008,6 +1008,7 @@ public class MainActivity extends Activity implements ToolExecutor.Listener {
                 AiClient.ChatResult res = AiClient.streamChat(
                         prefs.getBaseUrl(), prefs.getApiKey(), prefs.getChatModel(),
                         messages, toolsCache, prefs.getReasoningEffort(),
+                        prefs.getOpenCodeSessionId(),
                         new AiClient.StreamListener() {
                             @Override
                             public void onDelta(final String piece) {

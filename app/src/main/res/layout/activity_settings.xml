@@ -320,6 +320,34 @@
                             android:textSize="13sp" />
 
                         <TextView
+                            android:id="@+id/presetOpencode"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_chip"
+                            android:paddingLeft="14dp"
+                            android:paddingTop="8dp"
+                            android:paddingRight="14dp"
+                            android:paddingBottom="8dp"
+                            android:text="@string/preset_opencode"
+                            android:textColor="#DCE4FF"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/presetOpencodeGo"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_chip"
+                            android:paddingLeft="14dp"
+                            android:paddingTop="8dp"
+                            android:paddingRight="14dp"
+                            android:paddingBottom="8dp"
+                            android:text="@string/preset_opencode_go"
+                            android:textColor="#DCE4FF"
+                            android:textSize="13sp" />
+
+                        <TextView
                             android:id="@+id/presetCustom"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"

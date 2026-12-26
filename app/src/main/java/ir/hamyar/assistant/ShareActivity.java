@@ -236,7 +236,7 @@ public class ShareActivity extends Activity {
             final StringBuilder acc = new StringBuilder();
             AiClient.ChatResult res = AiClient.streamChat(
                     prefs.getBaseUrl(), apiKey, prefs.getChatModel(), messages, null,
-                    prefs.getReasoningEffort(), new AiClient.StreamListener() {
+                    prefs.getReasoningEffort(), prefs.getOpenCodeSessionId(), new AiClient.StreamListener() {
                         @Override
                         public void onDelta(final String piece) {
                             acc.append(piece);

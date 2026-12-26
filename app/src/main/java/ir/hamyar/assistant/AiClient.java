@@ -17,21 +17,27 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.TreeMap;
 
 /**
  * Minimal OpenAI-compatible client built on HttpURLConnection + org.json.
- * Works with AvalAI, GapGPT, OpenRouter, OpenAI and any compatible gateway.
+ * Works with AvalAI, GapGPT, OpenRouter, OpenAI, OpenCode and any compatible gateway.
  */
 public final class AiClient {
 
     private static final int CONNECT_TIMEOUT = 15000;
     private static final int CHAT_READ_TIMEOUT = 120000;
     private static final int AUDIO_READ_TIMEOUT = 90000;
+    private static final String USER_AGENT = "Hamyar/2.4.0 (Android)";
+    private static final String OPENCODE_WEB_SEARCH_URL = "https://opencode.ai/console/api/websearch";
+    private static final String OPENCODE_DEFAULT_SESSION = "ses_hamyar_default";
 
     private AiClient() {
     }
@@ -78,6 +84,43 @@ public final class AiClient {
         return b;
     }
 
+    /** True for any OpenCode inference base URL (Console, Go, or legacy /zen aliases). */
+    public static boolean isOpenCodeBase(String baseUrl) {
+        String b = normalizeBaseUrl(baseUrl).toLowerCase(Locale.ROOT);
+        try {
+            URL u = new URL(b);
+            return "opencode.ai".equalsIgnoreCase(u.getHost());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static boolean isOpenCodeGoBase(String baseUrl) {
+        String b = normalizeBaseUrl(baseUrl).toLowerCase(Locale.ROOT);
+        return isOpenCodeBase(b) && (b.contains("/inference/go") || b.contains("/zen/go"));
+    }
+
+    /**
+     * OpenCode Go serves text models only; speech endpoints live on the Console path and
+     * use the same API key's Console balance when available.
+     */
+    private static String mediaBaseUrl(String baseUrl) {
+        if (isOpenCodeGoBase(baseUrl)) {
+            return AppPrefs.BASE_OPENCODE;
+        }
+        return normalizeBaseUrl(baseUrl);
+    }
+
+    private static boolean useWavSpeech(String baseUrl, String model) {
+        return isOpenCodeBase(baseUrl) && model != null
+                && model.toLowerCase(Locale.ROOT).contains("gemini");
+    }
+
+    /** Output extension for generated speech; OpenCode Gemini TTS only returns PCM/WAV. */
+    public static String speechFileExtension(String baseUrl, String model) {
+        return useWavSpeech(baseUrl, model) ? ".wav" : ".mp3";
+    }
+
     private static void requireKey(String apiKey) throws ApiException {
         if (apiKey == null || apiKey.trim().isEmpty()) {
             throw new ApiException("کلید API تنظیم نشده است. اول از تنظیمات کلید را وارد کن.");
@@ -86,6 +129,11 @@ public final class AiClient {
 
     private static HttpURLConnection open(String url, String apiKey, String method, String accept,
                                           int connectMs, int readMs) throws IOException {
+        return open(url, apiKey, method, accept, connectMs, readMs, null);
+    }
+
+    private static HttpURLConnection open(String url, String apiKey, String method, String accept,
+                                          int connectMs, int readMs, String openCodeSession) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method);
         c.setConnectTimeout(connectMs);
@@ -94,7 +142,10 @@ public final class AiClient {
         c.setDoInput(true);
         c.setRequestProperty("Authorization", "Bearer " + (apiKey == null ? "" : apiKey.trim()));
         c.setRequestProperty("Accept", accept);
-        c.setRequestProperty("User-Agent", "Hamyar/1.0 (Android)");
+        c.setRequestProperty("User-Agent", USER_AGENT);
+        if (openCodeSession != null && !openCodeSession.trim().isEmpty()) {
+            c.setRequestProperty("x-opencode-session", openCodeSession.trim());
+        }
         return c;
     }
 
@@ -105,9 +156,22 @@ public final class AiClient {
     public static ChatResult streamChat(String baseUrl, String apiKey, String model,
                                         JSONArray messages, JSONArray tools, String reasoningEffort,
                                         StreamListener listener) throws ApiException {
+        return streamChat(baseUrl, apiKey, model, messages, tools, reasoningEffort, "", listener);
+    }
+
+    public static ChatResult streamChat(String baseUrl, String apiKey, String model,
+                                        JSONArray messages, JSONArray tools, String reasoningEffort,
+                                        String openCodeSession, StreamListener listener) throws ApiException {
         requireKey(apiKey);
         if (model == null || model.trim().isEmpty()) {
             throw new ApiException("نام مدل گفتگو در تنظیمات خالی است.");
+        }
+        String session = "";
+        if (isOpenCodeBase(baseUrl)) {
+            session = openCodeSession == null ? "" : openCodeSession.trim();
+            if (session.isEmpty()) {
+                session = OPENCODE_DEFAULT_SESSION;
+            }
         }
         String effort = reasoningEffort == null ? "" : reasoningEffort.trim();
         boolean sendEffort = !effort.isEmpty();
@@ -129,7 +193,7 @@ public final class AiClient {
                     body.put("reasoning_effort", effort);
                 }
 
-                conn = open(url, apiKey, "POST", "text/event-stream, application/json", CONNECT_TIMEOUT, CHAT_READ_TIMEOUT);
+                conn = open(url, apiKey, "POST", "text/event-stream, application/json", CONNECT_TIMEOUT, CHAT_READ_TIMEOUT, session);
                 conn.setDoOutput(true);
                 conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -379,11 +443,14 @@ public final class AiClient {
             ByteArrayOutputStream body = new ByteArrayOutputStream();
             writeField(body, boundary, "model", m);
             writeField(body, boundary, "response_format", "json");
+            boolean openCode = isOpenCodeBase(baseUrl);
             boolean newTranscribe = "gpt-transcribe".equalsIgnoreCase(m);
-            if (!newTranscribe) {
+            // AvalAI's gpt-transcribe rejects language/prompt; OpenCode documents both fields.
+            boolean skipOptional = newTranscribe && !openCode;
+            if (!skipOptional) {
                 writeField(body, boundary, "language", "fa");
             }
-            if (!m.toLowerCase().contains("diarize") && !newTranscribe) {
+            if (!m.toLowerCase().contains("diarize") && !skipOptional) {
                 // Accent-tolerant Persian prompt: colloquial Iranian Persian, possibly mixed with
                 // English app/contact names; user-supplied hints help with names and slang.
                 StringBuilder prompt = new StringBuilder();
@@ -401,7 +468,7 @@ public final class AiClient {
             body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
             byte[] payload = body.toByteArray();
 
-            String url = normalizeBaseUrl(baseUrl) + "/audio/transcriptions";
+            String url = mediaBaseUrl(baseUrl) + "/audio/transcriptions";
             conn = open(url, apiKey, "POST", "application/json", CONNECT_TIMEOUT, AUDIO_READ_TIMEOUT);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "multipart/form-data; boundary=" + boundary);
@@ -472,23 +539,34 @@ public final class AiClient {
         }
         HttpURLConnection conn = null;
         try {
+            boolean openCode = isOpenCodeBase(baseUrl);
+            boolean wavSpeech = useWavSpeech(baseUrl, model);
             JSONObject body = new JSONObject();
             body.put("model", model.trim());
             body.put("input", TextUtil.truncate(text.trim(), 3900));
-            body.put("response_format", "mp3");
-            String m = model.trim().toLowerCase();
+            body.put("response_format", wavSpeech ? "wav" : "mp3");
+            String m = model.trim().toLowerCase(Locale.ROOT);
             String v = voice == null ? "" : voice.trim();
+            String language = (lang == null || lang.trim().isEmpty()) ? AppPrefs.DEFAULT_TTS_LANG : lang.trim();
             if (m.contains("gemini")) {
-                JSONObject voiceObj = new JSONObject();
-                voiceObj.put("name", v.isEmpty() ? AppPrefs.DEFAULT_TTS_VOICE : v);
-                voiceObj.put("languageCode", (lang == null || lang.trim().isEmpty()) ? AppPrefs.DEFAULT_TTS_LANG : lang.trim());
-                body.put("voice", voiceObj);
+                if (openCode) {
+                    // OpenCode's speech endpoint follows OpenAI's flat voice/language fields.
+                    body.put("voice", v.isEmpty() ? AppPrefs.DEFAULT_TTS_VOICE : v);
+                    body.put("language", language);
+                } else {
+                    JSONObject voiceObj = new JSONObject();
+                    voiceObj.put("name", v.isEmpty() ? AppPrefs.DEFAULT_TTS_VOICE : v);
+                    voiceObj.put("languageCode", language);
+                    body.put("voice", voiceObj);
+                }
             } else {
                 body.put("voice", v.isEmpty() ? "alloy" : v);
             }
 
-            String url = normalizeBaseUrl(baseUrl) + "/audio/speech";
-            conn = open(url, apiKey, "POST", "audio/mpeg, audio/wav, application/json", CONNECT_TIMEOUT, AUDIO_READ_TIMEOUT);
+            String url = mediaBaseUrl(baseUrl) + "/audio/speech";
+            conn = open(url, apiKey, "POST",
+                    wavSpeech ? "audio/wav, audio/mpeg, application/json" : "audio/mpeg, audio/wav, application/json",
+                    CONNECT_TIMEOUT, AUDIO_READ_TIMEOUT);
             conn.setDoOutput(true);
             conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
@@ -550,6 +628,9 @@ public final class AiClient {
         if (query == null || query.trim().isEmpty()) {
             throw new ApiException("عبارت جستجو خالی است.");
         }
+        if (isOpenCodeBase(baseUrl)) {
+            return openCodeWebSearch(apiKey, query);
+        }
         HttpURLConnection conn = null;
         try {
             JSONObject body = new JSONObject();
@@ -599,6 +680,82 @@ public final class AiClient {
             }
             JSONObject out = new JSONObject();
             out.put("query", query.trim());
+            out.put("results", compact);
+            if (compact.length() == 0) {
+                out.put("note", "نتیجه‌ای پیدا نشد. عبارت جستجو را ساده‌تر یا به انگلیسی امتحان کن.");
+            }
+            return out.toString();
+        } catch (ApiException e) {
+            throw e;
+        } catch (SocketTimeoutException e) {
+            throw new ApiException("جستجوی وب زمان زیادی طول کشید.");
+        } catch (UnknownHostException e) {
+            throw new ApiException("اتصال به سرور برای جستجوی وب برقرار نشد.");
+        } catch (IOException e) {
+            throw new ApiException("خطا در جستجوی وب: " + safeMessage(e));
+        } catch (Exception e) {
+            throw new ApiException("خطای غیرمنتظره در جستجوی وب: " + safeMessage(e));
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // OpenCode hosted web search
+    // ---------------------------------------------------------------------
+
+    private static String openCodeWebSearch(String apiKey, String query) throws ApiException {
+        HttpURLConnection conn = null;
+        String q = TextUtil.truncate(query.trim(), 500).trim();
+        try {
+            JSONObject body = new JSONObject();
+            body.put("query", q);
+
+            conn = open(OPENCODE_WEB_SEARCH_URL, apiKey, "POST", "application/json", CONNECT_TIMEOUT, 45000);
+            conn.setDoOutput(true);
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
+            conn.setFixedLengthStreamingMode(payload.length);
+            OutputStream os = conn.getOutputStream();
+            os.write(payload);
+            os.flush();
+            os.close();
+
+            int code = conn.getResponseCode();
+            if (code >= 400) {
+                if (code == 404) {
+                    throw new ApiException("جستجوی وب OpenCode برای این Workspace فعال نیست یا در دسترس نیست.");
+                }
+                throw new ApiException(httpError(code, readAll(conn.getErrorStream())));
+            }
+            String raw = readAll(conn.getInputStream());
+            JSONObject obj = new JSONObject(raw);
+            JSONArray results = obj.optJSONArray("results");
+            JSONArray compact = new JSONArray();
+            if (results != null) {
+                for (int i = 0; i < results.length() && compact.length() < 6; i++) {
+                    JSONObject r = results.optJSONObject(i);
+                    if (r == null) {
+                        continue;
+                    }
+                    JSONObject item = new JSONObject();
+                    item.put("title", TextUtil.truncate(r.optString("title", ""), 160));
+                    item.put("url", TextUtil.truncate(r.optString("url", ""), 220));
+                    item.put("snippet", TextUtil.truncate(r.optString("content", ""), 420));
+                    JSONObject time = r.optJSONObject("time");
+                    long published = time == null ? 0L : time.optLong("published", 0L);
+                    if (published > 0L) {
+                        SimpleDateFormat fmt = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+                        fmt.setTimeZone(TimeZone.getTimeZone("UTC"));
+                        item.put("date", fmt.format(new Date(published)));
+                    }
+                    compact.put(item);
+                }
+            }
+            JSONObject out = new JSONObject();
+            out.put("query", q);
             out.put("results", compact);
             if (compact.length() == 0) {
                 out.put("note", "نتیجه‌ای پیدا نشد. عبارت جستجو را ساده‌تر یا به انگلیسی امتحان کن.");
@@ -716,7 +873,7 @@ public final class AiClient {
                     return TextUtil.truncate(String.valueOf(err), 320);
                 }
             }
-            for (String key : new String[]{"message", "detail", "error_description"}) {
+            for (String key : new String[]{"message", "detail", "error_description", "_tag"}) {
                 if (obj.has(key) && !obj.isNull(key)) {
                     String msg = obj.optString(key, "");
                     if (!msg.isEmpty()) {

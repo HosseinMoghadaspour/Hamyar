@@ -1,5 +1,15 @@
 # تغییرات همیار
 
+## 2.4.0
+
+- افزودن پشتیبانی از **OpenCode Console** و **OpenCode Go** با کلید API واحد `oc_sk_...` از پنل OpenCode.
+- افزودن دو پیش‌تنظیم «OpenCode» و «OpenCode Go» در تنظیمات با آدرس‌های رسمی `https://opencode.ai/inference/openai/v1` و `https://opencode.ai/inference/go/openai/v1` و مدل‌های پیش‌فرض سازگار: `gpt-6-luna` برای گفتگو، `gpt-transcribe` برای صدا به متن و `gemini-3.8-flash-tts` با صدای `Kore` برای گفتار.
+- ارسال هدر پایدار `x-opencode-session` برای هر گفتگو و User-Agent اختصاصی همیار، مطابق نیاز OpenCode Go و بهبود prompt caching در Console.
+- سازگار کردن تولید گفتار Gemini در OpenCode با فیلدهای `voice`/`language` و خروجی WAV (فرمت‌های مجاز OpenCode) و عبور زبان و راهنمای فارسی به `gpt-transcribe` در OpenCode.
+- پشتیبانی از جستجوی وب دو زبانه‌ی OpenCode Web Search هنگام انتخاب سرویس‌دهنده‌ی OpenCode یا OpenCode Go.
+- توجه: مدل‌های رایگان OpenCode فقط داخل خود OpenCode در دسترس‌اند؛ برای همیار باید مدل paid یا اشتراک Go داشته باشی. تبدیل صدا به متن و تولید گفتار OpenCode از مسیر Console و موجودی حساب استفاده می‌کند (اشتراک Go فقط مدل‌های متنی، تصمیم و embedding را پوشش می‌دهد).
+- این نسخه با همان Keystore خصوصی ۲.۳.۰ امضا می‌شود و روی نصب‌های ۲.۳.۰ به‌روزرسانی مستقیم است؛ کاربران نسخه‌های قدیمی‌تر (امضاشده با کلید debug) همچنان باید نسخه‌ی قبلی را حذف و سپس نصب کنند.
+
 ## 2.3.0
 
 - روشن بودن پیش‌فرض تأیید قبل از تماس و ارسال پیامک، همراه با مهاجرت یک‌باره برای نصب‌های قبلی.

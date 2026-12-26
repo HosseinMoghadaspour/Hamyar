@@ -3172,7 +3172,8 @@ public class ToolExecutor {
                 messages.put(user);
                 AiClient.ChatResult res = AiClient.streamChat(
                         prefs.getBaseUrl(), prefs.getApiKey(), prefs.getChatModel(),
-                        messages, null, prefs.getReasoningEffort(), null);
+                        messages, null, prefs.getReasoningEffort(),
+                        prefs.getOpenCodeSessionId(), null);
                 prefs.addUsage((res.content == null ? 0 : res.content.length()) + 200);
                 String answer = res.content == null ? "" : res.content.trim();
                 if (answer.isEmpty()) {
@@ -3450,7 +3451,8 @@ public class ToolExecutor {
                 messages.put(user);
                 AiClient.ChatResult res = AiClient.streamChat(
                         prefs.getBaseUrl(), prefs.getApiKey(), prefs.getChatModel(),
-                        messages, null, prefs.getReasoningEffort(), null);
+                        messages, null, prefs.getReasoningEffort(),
+                        prefs.getOpenCodeSessionId(), null);
                 prefs.addUsage((res.content == null ? 0 : res.content.length()) + 200);
                 String answer = res.content == null ? "" : res.content.trim();
                 if (answer.isEmpty()) {

@@ -81,13 +81,15 @@
     <string name="preset_gapgpt">GapGPT</string>
     <string name="preset_openrouter">OpenRouter</string>
     <string name="preset_openai">OpenAI</string>
+    <string name="preset_opencode">OpenCode</string>
+    <string name="preset_opencode_go">OpenCode Go</string>
     <string name="preset_custom">سرور شخصی</string>
     <string name="settings_base_url">آدرس پایه API</string>
     <string name="settings_base_url_hint">https://api.avalai.ir/v1</string>
     <string name="settings_api_key">کلید API</string>
     <string name="settings_api_key_hint">کلید را اینجا بچسبان…</string>
     <string name="settings_show_key">نمایش کلید</string>
-    <string name="settings_api_help">کلید API فقط روی همین گوشی ذخیره می‌شه. برای AvalAI از chat.avalai.ir/platform/api-keys کلید بساز. AvalAI در ایران بدون فیلترشکن کار می‌کنه.</string>
+    <string name="settings_api_help">کلید API فقط روی همین گوشی ذخیره می‌شه. برای AvalAI از chat.avalai.ir/platform/api-keys و برای OpenCode از opencode.ai/console بخش API Keys کلید بساز. برای OpenCode یا OpenCode Go باید مدل paid یا اشتراک Go داشته باشی؛ مدل‌های رایگان OpenCode فقط داخل خود OpenCode کار می‌کنن. تبدیل صدا به متن و تولید گفتار OpenCode از مسیر Console و موجودی حساب استفاده می‌کنه. AvalAI در ایران بدون فیلترشکن کار می‌کنه.</string>
     <string name="settings_chat_model">مدل گفتگو</string>
     <string name="settings_stt_model">مدل تبدیل صدا به متن</string>
     <string name="settings_test">تست اتصال</string>

@@ -12,18 +12,26 @@ public final class AppPrefs {
     public static final String PRESET_GAPGPT = "gapgpt";
     public static final String PRESET_OPENROUTER = "openrouter";
     public static final String PRESET_OPENAI = "openai";
+    public static final String PRESET_OPENCODE = "opencode";
+    public static final String PRESET_OPENCODE_GO = "opencode-go";
     public static final String PRESET_CUSTOM = "custom";
 
     public static final String BASE_AVALAI = "https://api.avalai.ir/v1";
     public static final String BASE_GAPGPT = "https://api.gapgpt.app/v1";
     public static final String BASE_OPENROUTER = "https://openrouter.ai/api/v1";
     public static final String BASE_OPENAI = "https://api.openai.com/v1";
+    // OpenCode Console (pay-as-you-go) and OpenCode Go OpenAI-compatible gateways.
+    public static final String BASE_OPENCODE = "https://opencode.ai/inference/openai/v1";
+    public static final String BASE_OPENCODE_GO = "https://opencode.ai/inference/go/openai/v1";
 
     public static final String DEFAULT_CHAT_MODEL = "gpt-6-luna";
     public static final String DEFAULT_STT_MODEL = "gpt-4o-transcribe";
     public static final String DEFAULT_TTS_MODEL = "gemini-3.8-flash-tts";
     public static final String DEFAULT_TTS_VOICE = "Kore";
     public static final String DEFAULT_TTS_LANG = "fa-IR";
+    public static final String OPENCODE_CHAT_MODEL = "gpt-6-luna";
+    public static final String OPENCODE_STT_MODEL = "gpt-transcribe";
+    public static final String OPENCODE_TTS_MODEL = "gemini-3.8-flash-tts";
 
     private static final String FILE = "hamyar_prefs";
 
@@ -93,6 +101,7 @@ public final class AppPrefs {
     private static final String K_MORNING_HOUR = "morning_hour";
     private static final String K_MORNING_MINUTE = "morning_minute";
     private static final String K_MORNING_CITY = "morning_city";
+    private static final String K_OPENCODE_SESSION_SALT = "opencode_session_salt";
 
     public static final String DEFAULT_WAKE_WORD = "همیار";
 
@@ -667,6 +676,19 @@ public final class AppPrefs {
         sp.edit().putLong(K_ACTIVE_CHAT_ID, Math.max(1L, id)).apply();
     }
 
+    /**
+     * Stable OpenCode session identifier for the current conversation. OpenCode Go rejects
+     * requests without x-opencode-session, and Console uses it for prompt caching.
+     */
+    public String getOpenCodeSessionId() {
+        String salt = sp.getString(K_OPENCODE_SESSION_SALT, "");
+        if (salt == null || salt.isEmpty()) {
+            salt = java.util.UUID.randomUUID().toString().replace("-", "");
+            sp.edit().putString(K_OPENCODE_SESSION_SALT, salt).apply();
+        }
+        return "ses_hamyar_" + salt + "_" + getActiveChatId();
+    }
+
     public boolean isWakeLowPower() {
         return sp.getBoolean(K_WAKE_LOW_POWER, false);
     }
@@ -857,6 +879,15 @@ public final class AppPrefs {
             sp.edit().putString(K_BASE_URL, BASE_OPENROUTER).apply();
         } else if (PRESET_OPENAI.equals(presetId)) {
             sp.edit().putString(K_BASE_URL, BASE_OPENAI).apply();
+        } else if (PRESET_OPENCODE.equals(presetId) || PRESET_OPENCODE_GO.equals(presetId)) {
+            sp.edit()
+                    .putString(K_BASE_URL, baseUrlForPreset(presetId))
+                    .putString(K_CHAT_MODEL, OPENCODE_CHAT_MODEL)
+                    .putString(K_STT_MODEL, OPENCODE_STT_MODEL)
+                    .putString(K_TTS_MODEL, OPENCODE_TTS_MODEL)
+                    .putString(K_TTS_VOICE, DEFAULT_TTS_VOICE)
+                    .putString(K_TTS_LANG, DEFAULT_TTS_LANG)
+                    .apply();
         }
     }
 
@@ -877,7 +908,17 @@ public final class AppPrefs {
         if (b.equalsIgnoreCase(BASE_OPENAI)) {
             return PRESET_OPENAI;
         }
+        if (b.equalsIgnoreCase(BASE_OPENCODE) || b.equalsIgnoreCase("https://opencode.ai/zen/v1")) {
+            return PRESET_OPENCODE;
+        }
+        if (b.equalsIgnoreCase(BASE_OPENCODE_GO) || b.equalsIgnoreCase("https://opencode.ai/zen/go/v1")) {
+            return PRESET_OPENCODE_GO;
+        }
         return PRESET_CUSTOM;
+    }
+
+    public static boolean isOpenCodePreset(String presetId) {
+        return PRESET_OPENCODE.equals(presetId) || PRESET_OPENCODE_GO.equals(presetId);
     }
 
     public static String baseUrlForPreset(String presetId) {
@@ -892,6 +933,12 @@ public final class AppPrefs {
         }
         if (PRESET_OPENAI.equals(presetId)) {
             return BASE_OPENAI;
+        }
+        if (PRESET_OPENCODE.equals(presetId)) {
+            return BASE_OPENCODE;
+        }
+        if (PRESET_OPENCODE_GO.equals(presetId)) {
+            return BASE_OPENCODE_GO;
         }
         return "";
     }

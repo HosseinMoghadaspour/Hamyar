@@ -912,6 +912,7 @@ public class WakeDialogActivity extends Activity implements ToolExecutor.Listene
                 AiClient.ChatResult res = AiClient.streamChat(
                         prefs.getBaseUrl(), prefs.getApiKey(), prefs.getChatModel(),
                         messages, toolsCache, prefs.getReasoningEffort(),
+                        prefs.getOpenCodeSessionId(),
                         new AiClient.StreamListener() {
                             @Override
                             public void onDelta(final String piece) {

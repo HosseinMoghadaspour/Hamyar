@@ -42,7 +42,8 @@ public class SettingsActivity extends Activity {
 
     private static final String[] PRESET_IDS = {
             AppPrefs.PRESET_AVALAI, AppPrefs.PRESET_GAPGPT, AppPrefs.PRESET_OPENROUTER,
-            AppPrefs.PRESET_OPENAI, AppPrefs.PRESET_CUSTOM
+            AppPrefs.PRESET_OPENAI, AppPrefs.PRESET_OPENCODE, AppPrefs.PRESET_OPENCODE_GO,
+            AppPrefs.PRESET_CUSTOM
     };
 
     private AppPrefs prefs;
@@ -378,7 +379,7 @@ public class SettingsActivity extends Activity {
 
     private void initPresets() {
         int[] ids = {R.id.presetAvalai, R.id.presetGapgpt, R.id.presetOpenrouter,
-                R.id.presetOpenai, R.id.presetCustom};
+                R.id.presetOpenai, R.id.presetOpencode, R.id.presetOpencodeGo, R.id.presetCustom};
         presetViews = new TextView[ids.length];
         for (int i = 0; i < ids.length; i++) {
             presetViews[i] = (TextView) findViewById(ids[i]);
@@ -402,6 +403,13 @@ public class SettingsActivity extends Activity {
             chatModel.setText(AppPrefs.DEFAULT_CHAT_MODEL);
             sttModel.setText(AppPrefs.DEFAULT_STT_MODEL);
             ttsModel.setText(AppPrefs.DEFAULT_TTS_MODEL);
+            ttsVoice.setText(AppPrefs.DEFAULT_TTS_VOICE);
+            ttsLang.setText(AppPrefs.DEFAULT_TTS_LANG);
+        } else if (AppPrefs.isOpenCodePreset(presetId)) {
+            baseUrl.setText(AppPrefs.baseUrlForPreset(presetId));
+            chatModel.setText(AppPrefs.OPENCODE_CHAT_MODEL);
+            sttModel.setText(AppPrefs.OPENCODE_STT_MODEL);
+            ttsModel.setText(AppPrefs.OPENCODE_TTS_MODEL);
             ttsVoice.setText(AppPrefs.DEFAULT_TTS_VOICE);
             ttsLang.setText(AppPrefs.DEFAULT_TTS_LANG);
         } else if (AppPrefs.PRESET_CUSTOM.equals(presetId)) {
@@ -1584,9 +1592,11 @@ public class SettingsActivity extends Activity {
             toast("ذخیره‌ی امن رمز قفل برنامه ممکن نشد. تنظیمات Keystore گوشی را بررسی کن.");
             return;
         }
+        String sttDefault = AppPrefs.isOpenCodePreset(AppPrefs.presetForBaseUrl(url))
+                ? AppPrefs.OPENCODE_STT_MODEL : AppPrefs.DEFAULT_STT_MODEL;
         prefs.setBaseUrl(url);
         prefs.setChatModel(textOrDefault(chatModel, AppPrefs.DEFAULT_CHAT_MODEL));
-        prefs.setSttModel(textOrDefault(sttModel, AppPrefs.DEFAULT_STT_MODEL));
+        prefs.setSttModel(textOrDefault(sttModel, sttDefault));
         prefs.setSttHints(sttHints.getText().toString());
         prefs.setTtsModel(textOrDefault(ttsModel, AppPrefs.DEFAULT_TTS_MODEL));
         prefs.setTtsVoice(textOrDefault(ttsVoice, AppPrefs.DEFAULT_TTS_VOICE));

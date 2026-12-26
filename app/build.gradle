@@ -39,8 +39,8 @@ android {
         minSdk 23
         // Temporary compatibility pin. Keep minSdk 23; see docs/android-modernization.md before raising targetSdk.
         targetSdk 28
-        versionCode 19
-        versionName "2.3.0"
+        versionCode 20
+        versionName "2.4.0"
     }
 
     signingConfigs {
